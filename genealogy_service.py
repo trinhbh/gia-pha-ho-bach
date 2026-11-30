@@ -1022,10 +1022,12 @@ def export_public_html(
 
 
 def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
-    """Trích xuất 'Nơi ở hiện tại' từ tiểu sử cho các dòng đang trống (Google Sheets hoặc Excel)."""
+    """Trích xuất 'Nơi ở hiện tại' và sửa Phối ngẫu bị cắt lỗi/thiếu từ tiểu sử (Google Sheets hoặc Excel)."""
     from extract_addresses import extract_residence_from_note
+    from extract_missing_children import extract_spouse_from_note
 
     updated = []
+    fixed_spouses = 0
     if _use_gsheets(excel_path):
         ss = _get_gsheet_spreadsheet()
         ws = ss.worksheet("Toàn bộ nhân đinh")
@@ -1037,21 +1039,31 @@ def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
             ho_ten = str(row[4]).strip() if len(row) > 4 else ""
             if not ho_ten:
                 continue
-            existing_addr = str(row[19]).strip() if len(row) > 19 else ""
-            if existing_addr:
-                continue
             stt = str(row[0]).strip() if len(row) > 0 else ""
             nam_mat = str(row[8]).strip() if len(row) > 8 else ""
             ngay_gio = str(row[9]).strip() if len(row) > 9 else ""
+            cur_sp = str(row[12]).strip() if len(row) > 12 else ""
             ghi_chu = str(row[14]).strip() if len(row) > 14 else ""
             ngay_mat = str(row[16]).strip() if len(row) > 16 else ""
-            addr = extract_residence_from_note(ghi_chu, nam_mat, ngay_mat, ngay_gio)
-            if addr:
-                batch_updates.append({"range": f"T{idx + 1}", "values": [[addr]]})
-                updated.append({"stt": stt, "ho_ten": ho_ten, "dia_chi": addr})
+            existing_addr = str(row[19]).strip() if len(row) > 19 else ""
+
+            if len(cur_sp) <= 4 and ghi_chu:
+                new_sp = extract_spouse_from_note(ghi_chu)
+                if new_sp and new_sp != cur_sp:
+                    batch_updates.append({"range": f"M{idx + 1}", "values": [[new_sp]]})
+                    fixed_spouses += 1
+                elif cur_sp and len(cur_sp) <= 4:
+                    batch_updates.append({"range": f"M{idx + 1}", "values": [[""]]})
+                    fixed_spouses += 1
+
+            if not existing_addr:
+                addr = extract_residence_from_note(ghi_chu, nam_mat, ngay_mat, ngay_gio)
+                if addr:
+                    batch_updates.append({"range": f"T{idx + 1}", "values": [[addr]]})
+                    updated.append({"stt": stt, "ho_ten": ho_ten, "dia_chi": addr})
         if batch_updates:
             ws.batch_update(batch_updates)
-        return {"updated_count": len(updated), "updated": updated}
+        return {"updated_count": len(updated), "fixed_spouses": fixed_spouses, "updated": updated}
 
     wb = openpyxl.load_workbook(excel_path)
     ws = wb["Toàn bộ nhân đinh"]
@@ -1059,18 +1071,28 @@ def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
         ho_ten = str(ws.cell(r, 5).value or "").strip()
         if not ho_ten:
             continue
-        existing_addr = str(ws.cell(r, 20).value or "").strip()
-        if existing_addr:
-            continue
         stt = ws.cell(r, 1).value
         nam_mat = str(ws.cell(r, 9).value or "").strip()
         ngay_gio = str(ws.cell(r, 10).value or "").strip()
+        cur_sp = str(ws.cell(r, 13).value or "").strip()
         ghi_chu = str(ws.cell(r, 15).value or "").strip()
         ngay_mat = str(ws.cell(r, 17).value or "").strip()
-        addr = extract_residence_from_note(ghi_chu, nam_mat, ngay_mat, ngay_gio)
-        if addr:
-            ws.cell(r, 20).value = addr
-            updated.append({"stt": stt, "ho_ten": ho_ten, "dia_chi": addr})
-    if updated:
+        existing_addr = str(ws.cell(r, 20).value or "").strip()
+
+        if len(cur_sp) <= 4 and ghi_chu:
+            new_sp = extract_spouse_from_note(ghi_chu)
+            if new_sp and new_sp != cur_sp:
+                ws.cell(r, 13).value = new_sp
+                fixed_spouses += 1
+            elif cur_sp and len(cur_sp) <= 4:
+                ws.cell(r, 13).value = ""
+                fixed_spouses += 1
+
+        if not existing_addr:
+            addr = extract_residence_from_note(ghi_chu, nam_mat, ngay_mat, ngay_gio)
+            if addr:
+                ws.cell(r, 20).value = addr
+                updated.append({"stt": stt, "ho_ten": ho_ten, "dia_chi": addr})
+    if updated or fixed_spouses:
         wb.save(excel_path)
-    return {"updated_count": len(updated), "updated": updated}
+    return {"updated_count": len(updated), "fixed_spouses": fixed_spouses, "updated": updated}

@@ -40,6 +40,37 @@ def compute_next_doi(doi_str: str) -> str:
     return "Đời 1"
 
 
+def extract_spouse_from_note(seg: str) -> str:
+    """Trích xuất tên Phối ngẫu (Chồng / Vợ) từ đoạn tiểu sử, tránh cắt nhầm chữ cái cuối."""
+    if not seg:
+        return ""
+    patterns = [
+        # "lấy chồng người Vệ Chính là ông Hồ Sun", "chồng là ông Trần Đề"
+        re.compile(
+            r"(?:[Ll]ấy\s+chồng|[Ll]ấy\s+vợ|[Cc]hồng|[Vv]ợ)\s+(?:người\s+[^,.;\n]{2,40}?\s+)?là\s+(?:ông\s+|bà\s+)?"
+            r"([A-ZÀ-ỸĐ][^\n.;()]{2,55})"
+        ),
+        # "lấy ông Trần Đề", "chồng Vũ Duy Chung", "lấy vợ là Phạm Thị Tâm"
+        re.compile(
+            r"(?:[Ll]ấy\s+ông|[Ll]ấy\s+vợ|[Cc]hồng\s+là|[Vv]ợ\s+là|[Ll]ấy\s+chồng)\s+(?:ông\s+|bà\s+)?"
+            r"([A-ZÀ-ỸĐ][^\n.;()]{2,55})"
+        ),
+    ]
+    for pat in patterns:
+        m_sp = pat.search(seg)
+        if not m_sp:
+            continue
+        sp = m_sp.group(1).strip().rstrip(",;.")
+        sp = re.split(
+            r",?\s*(?:có\s+\d*\s*con|đã\s+có|làm\s+|hiện|gia\s+đình|nay|sinh\s+(?:được|năm|ngày)|tốt\s+nghiệp|người\s+cùng|người\s+xã|người\s+thôn|người\s+ở|nhà\s+ở|mất\s+|giỗ\s+)\b",
+            sp,
+            flags=re.I,
+        )[0].strip().rstrip(",;.")
+        if sp and len(sp) >= 4 and not re.match(r"^(?:người|cùng|ở|xã|thôn|huyện|tỉnh|miền)\b", sp, re.I):
+            return sp
+    return ""
+
+
 def parse_child_details(segment: str, default_gender: str) -> dict:
     """Trích xuất năm sinh, mất/thọ, ngày giỗ, phối ngẫu, nơi ở từ đoạn văn bản của 1 người con."""
     seg = segment.strip()
@@ -54,7 +85,6 @@ def parse_child_details(segment: str, default_gender: str) -> dict:
     )
     if m_ns:
         nam_sinh = next((g for g in m_ns.groups() if g), "").strip()
-        # Kèm Can Chi nếu có ngay sau năm
         m_cc = re.search(r"sinh[^.;\n]{0,40}?\b(\d{4})\s*\(([^)]+)\)", seg, re.I)
         if m_cc:
             nam_sinh = f"{m_cc.group(1)} ({m_cc.group(2).strip()})"
@@ -90,18 +120,7 @@ def parse_child_details(segment: str, default_gender: str) -> dict:
         ngay_gio = f"{d_raw.zfill(2)}/{m_num} ÂL"
 
     # Phối ngẫu (Chồng / Vợ)
-    phoi_ngau = ""
-    m_sp = re.search(
-        r"(?:lấy\s+chồng(?:\s+là|\s+người[^,.;\n]*)?|chồng\s+là|lấy\s+ông|lấy\s+vợ(?:\s+là)?|vợ\s+là)\s*(?:ông\s+|bà\s+)?([A-ZÀ-Ỹ][^\n.;()]{2,55})",
-        seg,
-        re.I,
-    )
-    if m_sp:
-        sp = m_sp.group(1).strip().rstrip(",;.")
-        # Cắt bỏ phần dư như "có con là...", "làm nông..."
-        sp = re.split(r",\s*(?:có\s+\d*\s*con|đã\s+có|làm\s+|hiện|gia\s+đình|nay|sinh\s+được|tốt\s+nghiệp)", sp, flags=re.I)[0].strip()
-        if sp and not re.match(r"^(người|cùng|ở|xã)\b", sp, re.I):
-            phoi_ngau = sp
+    phoi_ngau = extract_spouse_from_note(seg)
 
     # Nơi ở hiện tại
     noi_o = ""
