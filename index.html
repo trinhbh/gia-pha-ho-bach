@@ -1694,7 +1694,15 @@
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-num">476</div>
-            <div class="stat-label">Tổng số Nhân đinh đã số hóa</div>
+            <div class="stat-label">Tổng số Con cháu (Nam &amp; Nữ)</div>
+          </div>
+          <div class="stat-card" style="border-left-color: #1d4ed8;">
+            <div class="stat-num" id="statMaleCount">0</div>
+            <div class="stat-label">Nhân đinh (Giới tính Nam)</div>
+          </div>
+          <div class="stat-card" style="border-left-color: #db2777;">
+            <div class="stat-num" id="statFemaleCount">0</div>
+            <div class="stat-label">Con cháu (Giới tính Nữ)</div>
           </div>
           <div class="stat-card" style="border-left-color: #2b6cb0;">
             <div class="stat-num">33</div>
@@ -1706,7 +1714,7 @@
           </div>
           <div class="stat-card" style="border-left-color: #9b2c2c;">
             <div class="stat-num">15</div>
-            <div class="stat-label">Nhân đinh Can 3 & Can 4</div>
+            <div class="stat-label">Nhân đinh Can 3 &amp; Can 4</div>
           </div>
           <div class="stat-card" style="border-left-color: var(--secondary);">
             <div class="stat-num">86</div>
@@ -15509,15 +15517,19 @@
       const c1 = people.filter(p => p.can === "Can 1").length;
       const c2 = people.filter(p => p.can === "Can 2").length;
       const c34 = people.filter(p => p.can === "Can 3" || p.can === "Can 4").length;
+      const femaleCount = people.filter(p => (p.gioi_tinh || "").trim().toLowerCase() === "nữ").length;
+      const maleCount = people.length - femaleCount;
 
       const statNums = document.querySelectorAll("#tab-stats .stat-card .stat-num");
-      if (statNums.length >= 6) {
+      if (statNums.length >= 8) {
         statNums[0].textContent = people.length;
-        statNums[1].textContent = c1;
-        statNums[2].textContent = c2;
-        statNums[3].textContent = c34;
-        statNums[4].textContent = deathDays.length;
-        statNums[5].textContent = String(genCount);
+        statNums[1].textContent = maleCount;
+        statNums[2].textContent = femaleCount;
+        statNums[3].textContent = c1;
+        statNums[4].textContent = c2;
+        statNums[5].textContent = c34;
+        statNums[6].textContent = deathDays.length;
+        statNums[7].textContent = String(genCount);
       }
     }
 
