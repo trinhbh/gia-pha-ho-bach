@@ -269,8 +269,12 @@ def extract_addresses_tool(user: dict = Depends(require_editor)):
             "status": "ok",
             "updated_count": res["updated_count"],
             "fixed_spouses": res.get("fixed_spouses", 0),
+            "added_maternal": res.get("added_maternal", 0),
             "updated": res["updated"],
-            "message": f"Đã cập nhật Nơi ở cho {res['updated_count']} nhân đinh và sửa {res.get('fixed_spouses', 0)} Phối ngẫu (giữ nguyên các ô đã có).",
+            "message": (
+                f"Đã cập nhật {res['updated_count']} Nơi ở, sửa {res.get('fixed_spouses', 0)} Phối ngẫu "
+                f"và bổ sung {res.get('added_maternal', 0)} con của các bà họ Bạch lên hệ thống."
+            ),
         }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc

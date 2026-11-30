@@ -1022,49 +1022,152 @@ def export_public_html(
 
 
 def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
-    """Trích xuất 'Nơi ở hiện tại' và sửa Phối ngẫu bị cắt lỗi/thiếu từ tiểu sử (Google Sheets hoặc Excel)."""
+    """
+    Đồng bộ từ Tiểu sử (Google Sheets hoặc Excel):
+    1. Sửa Phối ngẫu bị cắt lỗi/thiếu (len <= 4).
+    2. Trích xuất Nơi ở hiện tại cho các ô đang trống.
+    3. Bóc tách bổ sung con của các bà họ Bạch (cháu ngoại) nếu chưa có trên cây (batch-write tránh lỗi quota).
+    """
     from extract_addresses import extract_residence_from_note
-    from extract_missing_children import extract_spouse_from_note
+    from extract_missing_children import extract_spouse_from_note, compute_next_doi, norm_name
+    from extract_maternal_children import extract_maternal_children_for_mother, clean_father_name
 
     updated = []
     fixed_spouses = 0
+    added_maternal = 0
+
     if _use_gsheets(excel_path):
         ss = _get_gsheet_spreadsheet()
         ws = ss.worksheet("Toàn bộ nhân đinh")
         all_rows = ws.get_all_values()
         batch_updates = []
+
+        # Map dữ liệu hiện có để kiểm tra trùng & tính max_stt / last_row
+        max_stt = 0
+        last_row = 4
+        children_by_parent = {}
+        female_mothers = []
+        row_spouses = {}
+
         for idx, row in enumerate(all_rows):
             if idx < 4:
                 continue
             ho_ten = str(row[4]).strip() if len(row) > 4 else ""
             if not ho_ten:
                 continue
-            stt = str(row[0]).strip() if len(row) > 0 else ""
+            last_row = idx + 1
+            stt_str = str(row[0]).strip() if len(row) > 0 else ""
+            stt_int = int(stt_str) if stt_str.isdigit() else 0
+            max_stt = max(max_stt, stt_int)
+
+            can = str(row[2]).strip() if len(row) > 2 else "Can 2"
+            doi = str(row[3]).strip() if len(row) > 3 else ""
+            gioi_tinh = str(row[6]).strip() if len(row) > 6 else "Nam"
             nam_mat = str(row[8]).strip() if len(row) > 8 else ""
             ngay_gio = str(row[9]).strip() if len(row) > 9 else ""
             cur_sp = str(row[12]).strip() if len(row) > 12 else ""
             ghi_chu = str(row[14]).strip() if len(row) > 14 else ""
+            id_cha = _parse_id_cha(row[15] if len(row) > 15 else 0)
             ngay_mat = str(row[16]).strip() if len(row) > 16 else ""
             existing_addr = str(row[19]).strip() if len(row) > 19 else ""
 
+            children_by_parent.setdefault(id_cha if isinstance(id_cha, int) else 0, set()).add(norm_name(ho_ten))
+
+            eff_sp = cur_sp
             if len(cur_sp) <= 4 and ghi_chu:
                 new_sp = extract_spouse_from_note(ghi_chu)
                 if new_sp and new_sp != cur_sp:
                     batch_updates.append({"range": f"M{idx + 1}", "values": [[new_sp]]})
                     fixed_spouses += 1
+                    eff_sp = new_sp
                 elif cur_sp and len(cur_sp) <= 4:
                     batch_updates.append({"range": f"M{idx + 1}", "values": [[""]]})
                     fixed_spouses += 1
+                    eff_sp = ""
+            row_spouses[stt_int] = eff_sp
 
             if not existing_addr:
                 addr = extract_residence_from_note(ghi_chu, nam_mat, ngay_mat, ngay_gio)
                 if addr:
                     batch_updates.append({"range": f"T{idx + 1}", "values": [[addr]]})
-                    updated.append({"stt": stt, "ho_ten": ho_ten, "dia_chi": addr})
+                    updated.append({"stt": stt_str, "ho_ten": ho_ten, "dia_chi": addr})
+
+            if gioi_tinh.lower() == "nữ" and ghi_chu and stt_int > 0:
+                female_mothers.append({
+                    "stt": stt_int,
+                    "ten": ho_ten,
+                    "can": can,
+                    "doi": doi,
+                    "phoi_ngau": eff_sp,
+                    "ghi_chu": ghi_chu,
+                })
+
         if batch_updates:
             ws.batch_update(batch_updates)
-        return {"updated_count": len(updated), "fixed_spouses": fixed_spouses, "updated": updated}
 
+        # Bóc tách & batch-append con của các bà họ Bạch
+        new_main_rows = []
+        new_sub_rows = {}  # sub_sheet_name -> list[row_vals[:16]]
+        for mo in female_mothers:
+            kids = extract_maternal_children_for_mother(mo, children_by_parent.get(mo["stt"], set()))
+            for k in kids:
+                n_norm = norm_name(k["ho_ten"])
+                if n_norm in children_by_parent.get(mo["stt"], set()):
+                    continue
+                max_stt += 1
+                can = mo["can"] or "Can 2"
+                doi = compute_next_doi(mo["doi"] or "Đời 7")
+                ma = _generate_ma_dd(can, doi, max_stt)
+                father_name = clean_father_name(mo["phoi_ngau"])
+                row_vals = _build_person_row_vals(
+                    max_stt,
+                    ma,
+                    can,
+                    doi,
+                    k["ho_ten"],
+                    {
+                        "gioi_tinh": k["gioi_tinh"],
+                        "nam_sinh": k["nam_sinh"],
+                        "me": mo["ten"],
+                        "phoi_ngau": k["phoi_ngau"],
+                        "ghi_chu": k["trich_doan"],
+                    },
+                    father_name,
+                    mo["stt"],
+                )
+                new_main_rows.append(row_vals)
+                sub_name = SUB_SHEET_MAP.get(can)
+                if sub_name:
+                    new_sub_rows.setdefault(sub_name, []).append(list(row_vals[:16]))
+                children_by_parent.setdefault(mo["stt"], set()).add(n_norm)
+                added_maternal += 1
+
+        if new_main_rows:
+            start_r = last_row + 1
+            end_r = last_row + len(new_main_rows)
+            ws.update(f"A{start_r}:V{end_r}", new_main_rows)
+            for sub_name, sub_list in new_sub_rows.items():
+                try:
+                    ws_sub = ss.worksheet(sub_name)
+                    sub_rows = ws_sub.get_all_values()
+                    sub_last = 4
+                    for idx, r_val in enumerate(sub_rows):
+                        if idx >= 4 and len(r_val) > 4 and str(r_val[4]).strip():
+                            sub_last = idx + 1
+                    for offset, sv in enumerate(sub_list, start=1):
+                        sv[0] = (sub_last - 4) + offset
+                    ws_sub.update(f"A{sub_last + 1}:P{sub_last + len(sub_list)}", sub_list)
+                except Exception as exc:
+                    print(f"[gsheets] Không cập nhật được sub-sheet {sub_name}: {exc}")
+
+        return {
+            "updated_count": len(updated),
+            "fixed_spouses": fixed_spouses,
+            "added_maternal": added_maternal,
+            "updated": updated,
+        }
+
+    # Chế độ Excel local
     wb = openpyxl.load_workbook(excel_path)
     ws = wb["Toàn bộ nhân đinh"]
     for r in range(5, ws.max_row + 1):
@@ -1095,4 +1198,40 @@ def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
                 updated.append({"stt": stt, "ho_ten": ho_ten, "dia_chi": addr})
     if updated or fixed_spouses:
         wb.save(excel_path)
-    return {"updated_count": len(updated), "fixed_spouses": fixed_spouses, "updated": updated}
+
+    data = load_all_data(excel_path)
+    children_by_parent = {}
+    for p in data["people"]:
+        children_by_parent.setdefault(p.get("id_cha") or 0, set()).add(norm_name(p["ho_ten"]))
+    for p in data["people"]:
+        if (p.get("gioi_tinh") or "").strip().lower() == "nữ":
+            mo = {**p, "ten": p["ho_ten"]}
+            kids = extract_maternal_children_for_mother(mo, children_by_parent.get(p["stt"], set()))
+            for k in kids:
+                n_norm = norm_name(k["ho_ten"])
+                if n_norm in children_by_parent.get(p["stt"], set()):
+                    continue
+                add_person(
+                    {
+                        "ho_ten": k["ho_ten"],
+                        "gioi_tinh": k["gioi_tinh"],
+                        "can": p.get("can") or "Can 2",
+                        "doi": compute_next_doi(p.get("doi") or "Đời 7"),
+                        "id_cha": p["stt"],
+                        "cha": clean_father_name(p.get("phoi_ngau", "")),
+                        "me": p["ho_ten"],
+                        "phoi_ngau": k["phoi_ngau"],
+                        "nam_sinh": k["nam_sinh"],
+                        "ghi_chu": k["trich_doan"],
+                    },
+                    excel_path=excel_path,
+                )
+                children_by_parent.setdefault(p["stt"], set()).add(n_norm)
+                added_maternal += 1
+
+    return {
+        "updated_count": len(updated),
+        "fixed_spouses": fixed_spouses,
+        "added_maternal": added_maternal,
+        "updated": updated,
+    }
