@@ -125,3 +125,41 @@ Hệ thống đã được nâng cấp lên Web Python (FastAPI) chạy trực t
    - GitHub Actions tự động kéo `index.html` mới nhất từ Render sang GitHub Pages lúc **08:00 sáng hàng ngày**, hoặc có thể bấm **Run workflow** trong tab **Actions** trên GitHub để đồng bộ ngay lập tức.
    - Tại tab **🌐 Xuất Bản Lên Internet**, có tùy chọn **Ẩn thông tin riêng tư (SĐT, Link Facebook, Nơi ở)** trước khi tải về file `index.html`, và hỗ trợ xuất file chuẩn **GEDCOM (.ged)**.
 
+---
+
+## VI. HƯỚNG DẪN CHI TIẾT CẤP QUYỀN QUẢN TRỊ & PHÂN QUYỀN THEO NODE
+
+Để giao quyền nhập liệu cho con cháu ở từng chi/nhánh mà không làm ảnh hưởng đến dữ liệu các nhánh khác, quản trị viên thực hiện trực tiếp trên **Google Sheets** ở sheet **`nguoi_dung`**:
+
+### Bước 1: Xác định mã Node (nhánh gốc) muốn cấp quyền
+1. Mở trang web quản trị (chế độ **📋 Dạng Bảng** hoặc **🌳 Dạng Cây**).
+2. Tìm đến vị trí Cụ/Ông/Bà là **gốc của nhánh** cần giao quyền và ghi nhận một trong hai thông tin:
+   - **Số `STT`** (ví dụ: `14`), **HOẶC**
+   - **Mã định danh (`Mã ĐD`)** (ví dụ: `C1-D6-01`).
+
+### Bước 2: Thêm hoặc sửa dòng tài khoản trong sheet `nguoi_dung`
+Mở file Google Sheets dữ liệu gốc, chuyển sang tab **`nguoi_dung`** và điền đủ 4 cột:
+
+| Email | Họ tên | Vai trò | Trạng thái |
+| :--- | :--- | :--- | :--- |
+| `nguyenvana@gmail.com` | Bạch Hưng A | `Editor Node 14` | `Hoạt động` |
+| `tranvanb@gmail.com` | Bạch Hưng B | `Editor #14, #28` | `Hoạt động` |
+| `levanc@gmail.com` | Bạch Hưng C | `Editor C1-D6-01` | `Hoạt động` |
+| `phamvand@gmail.com` | Bạch Hưng D | `Editor Can 2` | `Hoạt động` |
+| `admin@gmail.com` | Quản trị viên | `Admin` | `Hoạt động` |
+
+### Bước 3: Bảng tra cứu cú pháp cột `Vai trò`
+
+| Giá trị nhập ở cột `Vai trò` | Phạm vi quyền hạn |
+| :--- | :--- |
+| `Admin` *(hoặc `Toàn quyền`)* | Toàn quyền thêm, sửa, xóa mọi nhân đinh trong toàn dòng họ và xem Nhật ký thay đổi. |
+| `Editor Can 1` *(hoặc `Can 1, Can 2`)* | Toàn quyền thêm, sửa, xóa các nhân đinh thuộc **Can** được liệt kê. |
+| `Editor Node 14` *(hoặc `Node 14`, `#14`, `STT 14`)* | Toàn quyền thêm, sửa, xóa trên **Node STT 14 và toàn bộ con cháu nhiều đời bên dưới Node 14**. |
+| `Editor C1-D6-01` | Toàn quyền trên nhân đinh có `Mã ĐD = C1-D6-01` và **toàn bộ con cháu bên dưới**. |
+| `Editor Node 14, #28` *(hoặc `Can 1, Node 55`)* | Kết hợp nhiều Node hoặc Can, ngăn cách nhau bằng **dấu phẩy (`,`)**. |
+| `Viewer` *(hoặc để trống)* | Chỉ có quyền xem dữ liệu, không hiển thị nút thêm/sửa/xóa. |
+
+### Nguyên tắc bảo vệ tự động & Thu hồi quyền
+- **Tự động khóa ngoài phạm vi:** Người được cấp quyền theo Node sẽ chỉ thấy nút **➕ Con / ✏️ Sửa / 🗑️ Xóa** tại đúng các nhân đinh thuộc nhánh của mình. Mọi thao tác cố tình sửa đời cha ông phía trên, sửa nhánh anh em bên cạnh, hoặc thêm người vào gốc cây (`ID_CHA = 0`) đều bị chặn ở cả giao diện lẫn máy chủ (báo lỗi `403`).
+- **Tạo mới hoặc thu hồi quyền:** Khi đổi `Trạng thái` từ `Hoạt động` sang `Tạm khóa` (hoặc sửa lại cột `Vai trò`), quyền mới có hiệu lực ngay lập tức sau khi người dùng tải lại trang web (`F5`).
+
