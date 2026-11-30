@@ -322,15 +322,23 @@ def _build_deaths_from_rows(indexed_gio_rows, records):
             if not (d_str and m_num):
                 continue
 
-            clean_part = re.sub(r'^(Bà\s+\d+:|Bà\s+cả:|Bà\s+hai:|Bà\s+ba:|Bà\s+tư:)\s*', '', part, flags=re.IGNORECASE).strip()
+            clean_part = re.sub(r'^(Ông|Bà\s+\d*:|Bà\s+cả:|Bà\s+hai:|Bà\s+ba:|Bà\s+tư:)\s*', '', part, flags=re.IGNORECASE).strip()
             name = clean_part.split("(")[0].split(",")[0].strip()
+            name = re.sub(r'\s+(?:sinh|mất|thọ|giỗ|quê|người)\b.*$', '', name, flags=re.IGNORECASE).strip()
             name_clean = clean_person_name(name)
             name_core = re.sub(r'\(.*?\)', '', name_clean).strip()
 
-            if (d_str, m_num, name_clean) not in seen_keys and (d_str, m_num, name_core) not in seen_keys:
+            if name and (d_str, m_num, name_clean) not in seen_keys and (d_str, m_num, name_core) not in seen_keys:
                 seen_keys.add((d_str, m_num, name_clean))
                 seen_keys.add((d_str, m_num, name_core))
-                title = f"Cụ bà {name}" if any(f"Đời {i}" in r["doi"] for i in range(1, 7)) else f"Bà {name}"
+                is_female_person = (r.get("gioi_tinh") or "").strip().lower() == "nữ"
+                is_elder = any(f"Đời {i}" in r["doi"] for i in range(1, 7))
+                if is_female_person:
+                    title = f"Cụ ông {name}" if is_elder else f"Ông {name}"
+                    rel_note = f"Chồng bà {r['ho_ten']}"
+                else:
+                    title = f"Cụ bà {name}" if is_elder else f"Bà {name}"
+                    rel_note = f"Vợ ông {r['ho_ten']}"
                 can_doi = f"{r['can']} - {r['doi']}".strip(" -")
                 date_display = f"{d_str} {MONTH_VIETNAMESE.get(m_num, f'tháng {m_num}')}"
                 gio_items.append({
@@ -339,7 +347,7 @@ def _build_deaths_from_rows(indexed_gio_rows, records):
                     "ten": title,
                     "can": can_doi,
                     "mo": "",
-                    "ghi": f"{part}. Vợ ông {r['ho_ten']}",
+                    "ghi": f"{part}. {rel_note}",
                     "ngay_str": date_display,
                 })
 
