@@ -1887,6 +1887,8 @@
             <div class="stat-label">Thế hệ kế tiếp (1730 - 2026)</div>
           </div>
         </div>
+
+        <div id="generationStatsWrap" style="margin-top: 24px;"></div>
       </div>
     </div>
   </main>
@@ -6850,6 +6852,94 @@
         statNums[6].textContent = deathDays.length;
         statNums[7].textContent = String(genCount);
       }
+      renderGenerationStats();
+    }
+
+    function renderGenerationStats() {
+      const wrap = document.getElementById("generationStatsWrap");
+      if (!wrap) return;
+
+      const groups = new Map();
+      const doiOrder = (d) => {
+        const s = String(d || "").trim().toLowerCase();
+        if (s.includes("khởi")) return 0;
+        const m = s.match(/(\d+)/);
+        return m ? parseInt(m[1], 10) : 999;
+      };
+
+      people.forEach(p => {
+        const key = (p.doi || "Chưa rõ").trim() || "Chưa rõ";
+        if (!groups.has(key)) {
+          groups.set(key, { doi: key, total: 0, male: 0, female: 0, pre: 0, c1: 0, c2: 0, c34: 0 });
+        }
+        const g = groups.get(key);
+        g.total++;
+        const isF = (p.gioi_tinh || "").trim().toLowerCase() === "nữ";
+        if (isF) g.female++;
+        else g.male++;
+
+        if (p.can === "Can 1") g.c1++;
+        else if (p.can === "Can 2") g.c2++;
+        else if (p.can === "Can 3" || p.can === "Can 4") g.c34++;
+        else g.pre++;
+      });
+
+      const rows = Array.from(groups.values()).sort((a, b) => doiOrder(a.doi) - doiOrder(b.doi));
+      const sum = rows.reduce((acc, r) => ({
+        total: acc.total + r.total,
+        male: acc.male + r.male,
+        female: acc.female + r.female,
+        pre: acc.pre + r.pre,
+        c1: acc.c1 + r.c1,
+        c2: acc.c2 + r.c2,
+        c34: acc.c34 + r.c34,
+      }), { total: 0, male: 0, female: 0, pre: 0, c1: 0, c2: 0, c34: 0 });
+
+      wrap.innerHTML = `
+        <h3 style="color:var(--primary); font-size:1.08rem; margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:6px;">
+          📈 Thống Kê Chi Tiết Theo Từng Đời
+        </h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thế hệ / Đời</th>
+                <th style="text-align:center;">Tổng số</th>
+                <th style="text-align:center;">Nam</th>
+                <th style="text-align:center;">Nữ</th>
+                <th style="text-align:center;">Tiền đại / Chi khác</th>
+                <th style="text-align:center;">Can 1</th>
+                <th style="text-align:center;">Can 2</th>
+                <th style="text-align:center;">Can 3 &amp; 4</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td style="font-weight:700; color:var(--primary);">${escapeHtml(r.doi)}</td>
+                  <td style="text-align:center; font-weight:700;">${r.total}</td>
+                  <td style="text-align:center; color:#1d4ed8; font-weight:600;">${r.male}</td>
+                  <td style="text-align:center; color:#db2777; font-weight:600;">${r.female}</td>
+                  <td style="text-align:center; color:var(--text-muted);">${r.pre || "—"}</td>
+                  <td style="text-align:center;">${r.c1 || "—"}</td>
+                  <td style="text-align:center;">${r.c2 || "—"}</td>
+                  <td style="text-align:center;">${r.c34 || "—"}</td>
+                </tr>
+              `).join("")}
+              <tr style="background:#f1f5f9; font-weight:700;">
+                <td>Tổng cộng</td>
+                <td style="text-align:center; color:var(--primary);">${sum.total}</td>
+                <td style="text-align:center; color:#1d4ed8;">${sum.male}</td>
+                <td style="text-align:center; color:#db2777;">${sum.female}</td>
+                <td style="text-align:center;">${sum.pre}</td>
+                <td style="text-align:center;">${sum.c1}</td>
+                <td style="text-align:center;">${sum.c2}</td>
+                <td style="text-align:center;">${sum.c34}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
     }
 
     let _tombMapInstance = null;
