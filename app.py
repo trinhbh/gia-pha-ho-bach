@@ -307,30 +307,10 @@ def audit_logs_tool(limit: int = Query(100), user: dict = Depends(require_editor
 
 @app.post("/api/tools/extract-addresses")
 def extract_addresses_tool(user: dict = Depends(require_editor)):
-    if user.get("allowed_cans") is not None:
-        raise HTTPException(status_code=403, detail="Chỉ tài khoản Admin toàn tộc mới được chạy công cụ đồng bộ hàng loạt.")
-    try:
-        res = svc.fill_missing_addresses_from_notes()
-        svc.append_audit_log(
-            user["email"],
-            "Đồng bộ từ Tiểu sử",
-            "Toàn bộ nhân đinh",
-            f"Nơi ở +{res['updated_count']}, Phối ngẫu {res.get('fixed_spouses', 0)}, Cháu ngoại +{res.get('added_maternal', 0)}",
-        )
-        _sync_viewer()
-        return {
-            "status": "ok",
-            "updated_count": res["updated_count"],
-            "fixed_spouses": res.get("fixed_spouses", 0),
-            "added_maternal": res.get("added_maternal", 0),
-            "updated": res["updated"],
-            "message": (
-                f"Đã cập nhật {res['updated_count']} Nơi ở, sửa {res.get('fixed_spouses', 0)} Phối ngẫu "
-                f"và bổ sung {res.get('added_maternal', 0)} con của các bà họ Bạch lên hệ thống."
-            ),
-        }
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    raise HTTPException(
+        status_code=410,
+        detail="Chức năng Đồng bộ từ Tiểu sử đã được tắt để bảo vệ dữ liệu đã chuẩn hóa.",
+    )
 
 
 @app.post("/api/export-html")
