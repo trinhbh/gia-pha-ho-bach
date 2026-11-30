@@ -406,8 +406,8 @@
             <div class="card">
                 <div class="toolbar">
                     <div class="filters">
-                        <input type="text" id="searchInput" class="search-box" placeholder="Tìm tên, SĐT, địa chỉ, năm sinh, ngày giỗ..." oninput="renderPeople()">
-                        <select id="canFilter" onchange="renderPeople()">
+                        <input type="text" id="searchInput" class="search-box" placeholder="Tìm tên, SĐT, địa chỉ, năm sinh, ngày giỗ..." oninput="onPeopleFilterChange()">
+                        <select id="canFilter" onchange="onPeopleFilterChange(true)">
                             <option value="ALL">Tất cả các Can</option>
                             <option value="Trung Chi 2">Trung Chi 2 (Khởi phát)</option>
                             <option value="Tiểu Chi 1">Tiểu Chi 1</option>
@@ -416,7 +416,7 @@
                             <option value="Can 3">Can 3 (Tổ Nghi)</option>
                             <option value="Can 4">Can 4 (Tổ Kế)</option>
                         </select>
-                        <select id="doiFilter" onchange="renderPeople()">
+                        <select id="doiFilter" onchange="onPeopleFilterChange()">
                             <option value="ALL">Tất cả các Đời</option>
                             <option value="Khởi phát">Khởi phát</option>
                             <option value="Đời 1">Đời 1</option>
@@ -466,7 +466,7 @@
                             <button type="button" class="atree-pill" onclick="setTreeBranch('Can 4', this)">Can 4 (Tổ Kế)</button>
                         </div>
                         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                            <input type="text" id="treeSearchInput" placeholder="🔍 Tìm nhanh trên cây..." oninput="searchAdminTree()" style="min-width:200px;">
+                            <input type="text" id="treeSearchInput" placeholder="🔍 Tìm nhanh trên cây..." oninput="searchAdminTree(true)" style="min-width:200px;">
                             <button type="button" class="btn btn-light btn-sm" onclick="toggleAllAdminTree(true)">➕ Mở hết</button>
                             <button type="button" class="btn btn-light btn-sm" onclick="toggleAllAdminTree(false)">➖ Thu gọn</button>
                         </div>
@@ -906,8 +906,30 @@
             document.getElementById("peopleTableContainer").style.display = mode === "table" ? "block" : "none";
             document.getElementById("peopleTreeContainer").style.display = mode === "tree" ? "block" : "none";
             if (mode === "tree") {
+                const topQ = document.getElementById("searchInput")?.value || "";
+                const treeQEl = document.getElementById("treeSearchInput");
+                if (treeQEl && topQ) treeQEl.value = topQ;
                 renderAdminTree();
             }
+        }
+
+        function onPeopleFilterChange(isCanChanged = false) {
+            renderPeople();
+            if (currentPeopleView !== "tree") return;
+
+            const topQ = document.getElementById("searchInput")?.value || "";
+            const treeQEl = document.getElementById("treeSearchInput");
+            if (treeQEl) treeQEl.value = topQ;
+
+            if (isCanChanged) {
+                const canVal = document.getElementById("canFilter")?.value || "ALL";
+                const branchVal = ["ALL", "Can 1", "Can 2", "Can 3", "Can 4"].includes(canVal) ? canVal : "ALL";
+                const pill = Array.from(document.querySelectorAll(".atree-pill"))
+                    .find(b => (b.getAttribute("onclick") || "").includes(`'${branchVal}'`));
+                setTreeBranch(branchVal, pill || null);
+                return;
+            }
+            searchAdminTree();
         }
 
         function setTreeBranch(branch, btn) {
@@ -1074,15 +1096,24 @@
             });
         }
 
-        function searchAdminTree() {
-            const q = stripAccents(document.getElementById("treeSearchInput").value.trim());
+        function searchAdminTree(fromTreeInput = false) {
+            const treeEl = document.getElementById("treeSearchInput");
+            const topEl = document.getElementById("searchInput");
+            if (fromTreeInput && topEl && treeEl) {
+                topEl.value = treeEl.value;
+            }
+            const rawQ = (treeEl?.value || topEl?.value || "").trim();
+            const q = stripAccents(rawQ);
+            const doiVal = document.getElementById("doiFilter")?.value || "ALL";
+
             document.querySelectorAll("#adminTreeRoot .atree-node").forEach(n => n.classList.remove("highlight"));
-            if (!q) return;
+            if (!q && doiVal === "ALL") return;
 
             let firstEl = null;
             appData.people.forEach(p => {
-                const hay = stripAccents(`${p.ho_ten} ${p.huy} ${p.ma} ${p.sdt} ${p.phoi_ngau}`);
-                if (hay.includes(q)) {
+                if (doiVal !== "ALL" && p.doi !== doiVal) return;
+                const hay = stripAccents(`${p.ho_ten} ${p.huy} ${p.ma} ${p.sdt} ${p.phoi_ngau} ${p.dia_chi} ${p.nam_sinh} ${p.ngay_gio}`);
+                if (!q || hay.includes(q)) {
                     const nodeEl = document.getElementById(`atree-node-${p.stt}`);
                     if (nodeEl) {
                         nodeEl.classList.add("highlight");
@@ -1737,7 +1768,10 @@
 
         async function initAuth() {
             try {
-                const [cfgRes, meRes] = await Promise.all([fetch("/api/auth/config"), fetch("/api/auth/me")]);
+                const [cfgRes, meRes] = await Promise.all([
+                    fetch("/api/auth/config", { credentials: "same-origin" }),
+                    fetch("/api/auth/me", { credentials: "same-origin" }),
+                ]);
                 if (cfgRes.ok) authConfig = await cfgRes.json();
                 if (meRes.ok) {
                     const meData = await meRes.json();
@@ -1748,6 +1782,22 @@
             }
             renderAuthUI();
         }
+
+        // Giữ kết nối phiên đăng nhập mỗi 10 phút khi đang mở tab (tránh Render ngủ / hết phiên giữa chừng)
+        setInterval(async () => {
+            if (!currentUser || document.hidden) return;
+            try {
+                const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+                if (res.ok) {
+                    const meData = await res.json();
+                    if (!meData.authenticated && currentUser) {
+                        currentUser = null;
+                        renderAuthUI();
+                        showToast("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại (dữ liệu đang gõ vẫn được giữ).", "error");
+                    }
+                }
+            } catch (_) {}
+        }, 10 * 60 * 1000);
 
         async function handleGoogleCredentialResponse(response) {
             const res = await fetch("/api/auth/google", {

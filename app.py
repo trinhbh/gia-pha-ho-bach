@@ -61,7 +61,20 @@ class GoogleLoginPayload(BaseModel):
     credential: str
 
 
-def _get_current_user(request: Request) -> Optional[dict]:
+def _set_session_cookie(response: Response, request: Request, user_info: dict):
+    session_token = auth.create_session_token(user_info)
+    is_https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(
+        key=auth.SESSION_COOKIE_NAME,
+        value=session_token,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        max_age=auth.SESSION_TTL_SECONDS,
+    )
+
+
+def _get_current_user(request: Request, response: Response | None = None) -> Optional[dict]:
     token = request.cookies.get(auth.SESSION_COOKIE_NAME)
     if not token:
         return None
@@ -72,12 +85,15 @@ def _get_current_user(request: Request) -> Optional[dict]:
     authorized = auth.check_authorized_email(session_data.get("email", ""))
     if not authorized:
         return None
-    return {
+    user_info = {
         "email": authorized["email"],
         "name": session_data.get("name") or authorized["name"],
         "role": authorized["role"],
         "picture": session_data.get("picture", ""),
     }
+    if response is not None and auth.should_refresh_session(session_data):
+        _set_session_cookie(response, request, user_info)
+    return user_info
 
 
 def require_editor(request: Request) -> dict:
@@ -125,8 +141,8 @@ def get_auth_config():
 
 
 @app.get("/api/auth/me")
-def get_auth_me(request: Request):
-    user = _get_current_user(request)
+def get_auth_me(request: Request, response: Response):
+    user = _get_current_user(request, response=response)
     return {"authenticated": bool(user), "user": user}
 
 
@@ -152,16 +168,7 @@ def login_with_google(payload: GoogleLoginPayload, request: Request, response: R
         "role": authorized["role"],
         "picture": g_user.get("picture", ""),
     }
-    session_token = auth.create_session_token(user_info)
-    is_https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
-    response.set_cookie(
-        key=auth.SESSION_COOKIE_NAME,
-        value=session_token,
-        httponly=True,
-        samesite="lax",
-        secure=is_https,
-        max_age=auth.SESSION_TTL_SECONDS,
-    )
+    _set_session_cookie(response, request, user_info)
     return {"status": "ok", "user": user_info}
 
 

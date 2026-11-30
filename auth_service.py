@@ -18,15 +18,47 @@ import genealogy_service as svc
 load_dotenv(os.path.join(svc.BASE_DIR, ".env"))
 
 SESSION_COOKIE_NAME = "gia_pha_session"
-SESSION_TTL_SECONDS = 7 * 24 * 3600  # 7 ngày
-_FALLBACK_SECRET = secrets.token_hex(32)
+SESSION_TTL_SECONDS = 30 * 24 * 3600  # 30 ngày
+_SECRET_FILE_PATH = os.path.join(svc.BASE_DIR, ".session_secret")
 
 
 def _get_session_secret() -> bytes:
+    """Lấy secret ổn định giữa các lần restart/sleep trên Render hoặc local."""
     secret = os.environ.get("SESSION_SECRET", "").strip()
-    if not secret:
-        secret = _FALLBACK_SECRET
-    return secret.encode("utf-8")
+    if secret:
+        return secret.encode("utf-8")
+
+    # Trên Render (nếu chưa đặt SESSION_SECRET), dẫn xuất ổn định từ cấu hình dự án
+    client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    sheet_id = os.environ.get("GOOGLE_SHEET_ID", "").strip()
+    if client_id or sheet_id:
+        seed = f"gia-pha-ho-bach|{client_id}|{sheet_id}"
+        return hashlib.sha256(seed.encode("utf-8")).digest()
+
+    # Chạy local không có env: lưu secret cố định vào .session_secret
+    if os.path.exists(_SECRET_FILE_PATH):
+        try:
+            with open(_SECRET_FILE_PATH, "r", encoding="utf-8") as f:
+                saved = f.read().strip()
+            if saved:
+                return saved.encode("utf-8")
+        except OSError as exc:
+            print(f"[auth_service] Không đọc được {_SECRET_FILE_PATH}: {exc}")
+    generated = secrets.token_hex(32)
+    try:
+        with open(_SECRET_FILE_PATH, "w", encoding="utf-8") as f:
+            f.write(generated)
+    except OSError as exc:
+        print(f"[auth_service] Không ghi được {_SECRET_FILE_PATH}: {exc}")
+    return generated.encode("utf-8")
+
+
+def should_refresh_session(payload: dict) -> bool:
+    """Gia hạn trượt cookie khi thời gian còn lại dưới một nửa TTL."""
+    if not payload:
+        return False
+    remaining = int(payload.get("exp", 0)) - int(time.time())
+    return 0 < remaining < (SESSION_TTL_SECONDS // 2)
 
 
 def get_google_client_id() -> str:
