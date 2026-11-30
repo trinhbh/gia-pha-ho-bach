@@ -436,6 +436,8 @@
                             <button type="button" id="btnViewTree" onclick="setPeopleView('tree')">🌳 Dạng Cây</button>
                         </div>
                         <button type="button" class="btn btn-light auth-only" onclick="extractAddressesFromNotes()" title="Tự động điền Nơi ở, sửa Phối ngẫu và bổ sung con cháu còn thiếu từ Tiểu sử lên Google Sheets">📍 Đồng bộ từ Tiểu sử</button>
+                        <button type="button" class="btn btn-light auth-only" onclick="runHealthCheck()" title="Kiểm tra lỗi ID_CHA, năm sinh, ngày giỗ, trùng tên">🩺 Kiểm tra dữ liệu</button>
+                        <button type="button" class="btn btn-light auth-only" onclick="openAuditLogs()" title="Xem lịch sử thêm/sửa/xóa gần đây">📜 Nhật ký</button>
                         <button class="btn btn-primary auth-only" onclick="openPersonModal()">➕ Thêm Con Cháu</button>
                     </div>
                 </div>
@@ -735,6 +737,10 @@
                         <label>Nghề nghiệp / Học vấn</label>
                         <input type="text" id="f_nghe_nghiep" placeholder="VD: Kỹ sư CNTT">
                     </div>
+                    <div class="form-group full">
+                        <label>Link ảnh chân dung / Bia mộ (URL ảnh hoặc Google Drive)</label>
+                        <input type="text" id="f_anh_url" placeholder="https://...">
+                    </div>
                 </div>
 
                 <div class="form-section-title">5. Công trạng / Tiểu sử / Ghi chú</div>
@@ -786,6 +792,20 @@
                     <button type="submit" class="btn btn-primary">💾 Lưu Ngày Giỗ</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL KẾT QUẢ KIỂM TRA & NHẬT KÝ -->
+    <div id="toolsResultModal" class="modal">
+        <div class="modal-box" style="max-width: 780px;">
+            <div class="modal-header">
+                <h2 id="toolsResultTitle">Kết quả</h2>
+                <button class="close-btn" onclick="closeModal('toolsResultModal')">&times;</button>
+            </div>
+            <div id="toolsResultBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" onclick="closeModal('toolsResultModal')">Đóng</button>
+            </div>
         </div>
     </div>
 
@@ -1581,6 +1601,7 @@
                 document.getElementById("f_facebook").value = p.facebook || "";
                 document.getElementById("f_dia_chi").value = p.dia_chi || "";
                 document.getElementById("f_nghe_nghiep").value = p.nghe_nghiep || "";
+                document.getElementById("f_anh_url").value = p.anh_url || "";
                 document.getElementById("f_thu_tu").value = p.thu_tu || "";
                 document.getElementById("f_ghi_chu").value = p.ghi_chu;
             } else {
@@ -1647,6 +1668,7 @@
                 facebook: document.getElementById("f_facebook").value.trim(),
                 dia_chi: document.getElementById("f_dia_chi").value.trim(),
                 nghe_nghiep: document.getElementById("f_nghe_nghiep").value.trim(),
+                anh_url: document.getElementById("f_anh_url").value.trim(),
                 thu_tu: document.getElementById("f_thu_tu").value.trim(),
                 ghi_chu: document.getElementById("f_ghi_chu").value.trim(),
             };
@@ -1787,6 +1809,98 @@
         function quickExportHtml() {
             const hidePrivate = document.getElementById("hidePrivateToggle")?.checked || false;
             exportHtml(hidePrivate);
+        }
+
+        async function runHealthCheck() {
+            const modal = document.getElementById("toolsResultModal");
+            const title = document.getElementById("toolsResultTitle");
+            const body = document.getElementById("toolsResultBody");
+            title.textContent = "🩺 Kiểm tra Sức khỏe Dữ liệu";
+            body.innerHTML = `<p style="color:var(--muted);">Đang phân tích toàn bộ dữ liệu...</p>`;
+            modal.classList.add("active");
+            try {
+                const res = await fetch("/api/tools/health-check", { credentials: "same-origin" });
+                const data = await res.json();
+                if (!res.ok) {
+                    body.innerHTML = `<p style="color:#dc2626;">${escapeHtml(data.detail || "Không kiểm tra được dữ liệu")}</p>`;
+                    return;
+                }
+                if (!data.issues || data.issues.length === 0) {
+                    body.innerHTML = `<div style="padding:16px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; color:#065f46; font-weight:600;">✅ Tuyệt vời! Không phát hiện bất thường nào trong ${data.total_people} nhân đinh.</div>`;
+                    return;
+                }
+                const colorMap = { error: "#dc2626", warning: "#d97706", info: "#2563eb" };
+                const badgeMap = { error: "Lỗi", warning: "Cảnh báo", info: "Lưu ý" };
+                body.innerHTML = `
+                    <p style="margin-bottom:10px; font-size:0.88rem; color:var(--muted);">Phát hiện <strong>${data.issue_count}</strong> mục cần rà soát trên ${data.total_people} nhân đinh:</p>
+                    <div style="display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow-y:auto;">
+                        ${data.issues.map(it => `
+                            <div style="padding:10px 12px; border:1px solid var(--border); border-left:4px solid ${colorMap[it.muc_do] || '#6b7280'}; border-radius:6px; background:#fff; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                                <div>
+                                    <div style="font-weight:700; font-size:0.9rem;">
+                                        <span style="color:${colorMap[it.muc_do]};">[${badgeMap[it.muc_do] || it.muc_do}]</span>
+                                        #${it.stt} ${escapeHtml(it.ho_ten)} — ${escapeHtml(it.loai)}
+                                    </div>
+                                    <div style="font-size:0.82rem; color:var(--muted); margin-top:2px;">${escapeHtml(it.chi_tiet)}</div>
+                                </div>
+                                <button type="button" class="btn btn-blue btn-sm" onclick="closeModal('toolsResultModal'); openPersonModal(${it.stt})">✏️ Sửa</button>
+                            </div>
+                        `).join("")}
+                    </div>
+                `;
+            } catch (err) {
+                body.innerHTML = `<p style="color:#dc2626;">Lỗi kết nối: ${escapeHtml(err.message)}</p>`;
+            }
+        }
+
+        async function openAuditLogs() {
+            const modal = document.getElementById("toolsResultModal");
+            const title = document.getElementById("toolsResultTitle");
+            const body = document.getElementById("toolsResultBody");
+            title.textContent = "📜 Nhật ký Thay đổi (Audit Log)";
+            body.innerHTML = `<p style="color:var(--muted);">Đang tải lịch sử...</p>`;
+            modal.classList.add("active");
+            try {
+                const res = await fetch("/api/tools/audit-logs?limit=100", { credentials: "same-origin" });
+                const data = await res.json();
+                if (!res.ok) {
+                    body.innerHTML = `<p style="color:#dc2626;">${escapeHtml(data.detail || "Không tải được nhật ký")}</p>`;
+                    return;
+                }
+                const logs = data.logs || [];
+                if (logs.length === 0) {
+                    body.innerHTML = `<p style="color:var(--muted);">Chưa có lịch sử thay đổi nào được ghi lại.</p>`;
+                    return;
+                }
+                body.innerHTML = `
+                    <div style="max-height:60vh; overflow:auto; border:1px solid var(--border); border-radius:8px;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.84rem;">
+                            <thead style="background:#f8fafc; position:sticky; top:0;">
+                                <tr>
+                                    <th style="padding:8px; text-align:left; border-bottom:1px solid var(--border);">Thời gian</th>
+                                    <th style="padding:8px; text-align:left; border-bottom:1px solid var(--border);">Người thực hiện</th>
+                                    <th style="padding:8px; text-align:left; border-bottom:1px solid var(--border);">Hành động</th>
+                                    <th style="padding:8px; text-align:left; border-bottom:1px solid var(--border);">Đối tượng</th>
+                                    <th style="padding:8px; text-align:left; border-bottom:1px solid var(--border);">Chi tiết</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${logs.map(l => `
+                                    <tr>
+                                        <td style="padding:7px 8px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${escapeHtml(l.thoi_gian)}</td>
+                                        <td style="padding:7px 8px; border-bottom:1px solid #f1f5f9;">${escapeHtml(l.nguoi_thuc_hien)}</td>
+                                        <td style="padding:7px 8px; border-bottom:1px solid #f1f5f9; font-weight:600;">${escapeHtml(l.hanh_dong)}</td>
+                                        <td style="padding:7px 8px; border-bottom:1px solid #f1f5f9;">${escapeHtml(l.doi_tuong)}</td>
+                                        <td style="padding:7px 8px; border-bottom:1px solid #f1f5f9; color:var(--muted);">${escapeHtml(l.chi_tiet)}</td>
+                                    </tr>
+                                `).join("")}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } catch (err) {
+                body.innerHTML = `<p style="color:#dc2626;">Lỗi kết nối: ${escapeHtml(err.message)}</p>`;
+            }
         }
 
         async function extractAddressesFromNotes() {

@@ -37,6 +37,7 @@ class PersonPayload(BaseModel):
     phoi_ngau: Optional[str] = ""
     mo_phan: Optional[str] = ""
     mo_phan_gps: Optional[str] = ""
+    anh_url: Optional[str] = ""
     ghi_chu: Optional[str] = ""
     id_cha: Optional[Union[int, str]] = 0
     sdt: Optional[str] = ""
@@ -191,6 +192,7 @@ def get_all_data():
 def create_person(payload: PersonPayload, user: dict = Depends(require_editor)):
     try:
         new_stt = svc.add_person(payload.model_dump())
+        svc.append_audit_log(user["email"], "Thêm nhân đinh", f"#{new_stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
         _sync_viewer()
         return {"status": "ok", "stt": new_stt, "message": f"Đã thêm nhân đinh '{payload.ho_ten}' (STT {new_stt})."}
     except ValueError as exc:
@@ -203,6 +205,7 @@ def create_person(payload: PersonPayload, user: dict = Depends(require_editor)):
 def edit_person(stt: int, payload: PersonPayload, user: dict = Depends(require_editor)):
     try:
         svc.update_person(stt, payload.model_dump())
+        svc.append_audit_log(user["email"], "Cập nhật nhân đinh", f"#{stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
         _sync_viewer()
         return {"status": "ok", "stt": stt, "message": f"Đã cập nhật thông tin '{payload.ho_ten}'."}
     except ValueError as exc:
@@ -253,6 +256,7 @@ def edit_death(row_idx: int, payload: DeathPayload, user: dict = Depends(require
 def remove_death(row_idx: int, user: dict = Depends(require_editor)):
     try:
         svc.delete_death(row_idx)
+        svc.append_audit_log(user["email"], "Xóa ngày giỗ", f"Dòng {row_idx}", "")
         _sync_viewer()
         return {"status": "ok", "message": "Đã xóa ngày giỗ."}
     except ValueError as exc:
@@ -261,10 +265,32 @@ def remove_death(row_idx: int, user: dict = Depends(require_editor)):
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@app.get("/api/tools/health-check")
+def health_check_tool(user: dict = Depends(require_editor)):
+    try:
+        return svc.check_data_health()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.get("/api/tools/audit-logs")
+def audit_logs_tool(limit: int = Query(100), user: dict = Depends(require_editor)):
+    try:
+        return {"logs": svc.load_audit_logs(limit=limit)}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @app.post("/api/tools/extract-addresses")
 def extract_addresses_tool(user: dict = Depends(require_editor)):
     try:
         res = svc.fill_missing_addresses_from_notes()
+        svc.append_audit_log(
+            user["email"],
+            "Đồng bộ từ Tiểu sử",
+            "Toàn bộ nhân đinh",
+            f"Nơi ở +{res['updated_count']}, Phối ngẫu {res.get('fixed_spouses', 0)}, Cháu ngoại +{res.get('added_maternal', 0)}",
+        )
         _sync_viewer()
         return {
             "status": "ok",

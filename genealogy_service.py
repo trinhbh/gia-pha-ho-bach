@@ -162,7 +162,7 @@ def _pad_row(vals, size):
 def _build_records_from_rows(indexed_rows):
     records = []
     for row_idx, raw_vals in indexed_rows:
-        vals = _pad_row(raw_vals, 23)
+        vals = _pad_row(raw_vals, 24)
         if not vals[4] or str(vals[4]).strip() == "":
             continue
 
@@ -197,6 +197,7 @@ def _build_records_from_rows(indexed_rows):
             "nghe_nghiep": str(vals[20] or "").strip(),
             "thu_tu": str(vals[21] or "").strip(),
             "mo_phan_gps": str(vals[22] or "").strip(),
+            "anh_url": str(vals[23] or "").strip(),
         })
 
     stt_to_rec = {r["stt"]: r for r in records}
@@ -381,7 +382,7 @@ def load_all_data(excel_path=EXCEL_PATH):
     wb = openpyxl.load_workbook(excel_path, data_only=True)
     ws_all = wb["Toàn bộ nhân đinh"]
     indexed_people = [
-        (r, [ws_all.cell(row=r, column=c).value for c in range(1, 24)])
+        (r, [ws_all.cell(row=r, column=c).value for c in range(1, 25)])
         for r in range(5, ws_all.max_row + 1)
     ]
     records = _build_records_from_rows(indexed_people)
@@ -538,6 +539,7 @@ def _build_person_row_vals(stt, ma, can, doi, ho_ten, payload, cha_name, id_cha)
         str(payload.get("nghe_nghiep") or "").strip(),
         str(payload.get("thu_tu") or "").strip(),
         _normalize_gps(payload.get("mo_phan_gps")),
+        str(payload.get("anh_url") or "").strip(),
     ]
 
 
@@ -575,7 +577,7 @@ def add_person(payload, excel_path=EXCEL_PATH):
 
         row_vals = _build_person_row_vals(new_stt, ma, can, doi, ho_ten, payload, cha_name, id_cha)
         target_row = last_row + 1
-        ws.update(f"A{target_row}:W{target_row}", [row_vals])
+        ws.update(f"A{target_row}:X{target_row}", [row_vals])
 
         sub_name = SUB_SHEET_MAP.get(can)
         if sub_name:
@@ -674,7 +676,7 @@ def update_person(stt, payload, excel_path=EXCEL_PATH):
             cha_name = stt_to_name[id_cha]
 
         row_vals = _build_person_row_vals(int(stt), ma, can, doi, ho_ten, payload, cha_name, id_cha)
-        ws.update(f"A{target_row}:W{target_row}", [row_vals])
+        ws.update(f"A{target_row}:X{target_row}", [row_vals])
 
         for idx, row in enumerate(all_rows):
             if idx >= 4 and len(row) > 15 and _parse_id_cha(row[15]) == int(stt):
@@ -986,6 +988,7 @@ def export_public_html(
             "phoi_ngau": r["phoi_ngau"],
             "mo_phan": r["mo_phan"],
             "mo_phan_gps": r.get("mo_phan_gps", ""),
+            "anh_url": r.get("anh_url", ""),
             "ghi_chu": r["ghi_chu"],
             "id_cha": r["id_cha"],
             "sdt": "" if hide_private else r["sdt"],
@@ -1171,7 +1174,7 @@ def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
         if new_main_rows:
             start_r = last_row + 1
             end_r = last_row + len(new_main_rows)
-            ws.update(f"A{start_r}:W{end_r}", new_main_rows)
+            ws.update(f"A{start_r}:X{end_r}", new_main_rows)
             for sub_name, sub_list in new_sub_rows.items():
                 try:
                     ws_sub = ss.worksheet(sub_name)
@@ -1260,4 +1263,136 @@ def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
         "fixed_spouses": fixed_spouses,
         "added_maternal": added_maternal,
         "updated": updated,
+    }
+
+
+AUDIT_SHEET_NAME = "nhat_ky"
+AUDIT_HEADERS = ["Thời gian", "Người thực hiện", "Hành động", "Đối tượng", "Chi tiết"]
+
+
+def append_audit_log(actor_email: str, action: str, target: str, detail: str = "", excel_path=EXCEL_PATH):
+    """Ghi nhật ký thay đổi (Audit Log) vào sheet 'nhat_ky' trên Google Sheets hoặc Excel."""
+    ts_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    row_vals = [ts_str, str(actor_email or "").strip(), str(action or "").strip(), str(target or "").strip(), str(detail or "").strip()[:300]]
+    try:
+        if _use_gsheets(excel_path):
+            ss = _get_gsheet_spreadsheet()
+            try:
+                ws = ss.worksheet(AUDIT_SHEET_NAME)
+            except Exception:
+                ws = ss.add_worksheet(title=AUDIT_SHEET_NAME, rows=500, cols=5)
+                ws.update("A1:E1", [AUDIT_HEADERS])
+            ws.append_row(row_vals, value_input_option="USER_ENTERED")
+            return
+
+        if not os.path.exists(excel_path):
+            return
+        wb = openpyxl.load_workbook(excel_path)
+        if AUDIT_SHEET_NAME not in wb.sheetnames:
+            ws = wb.create_sheet(title=AUDIT_SHEET_NAME)
+            ws.append(AUDIT_HEADERS)
+        else:
+            ws = wb[AUDIT_SHEET_NAME]
+        ws.append(row_vals)
+        wb.save(excel_path)
+    except Exception as exc:
+        print(f"[audit_log] Không ghi được nhật ký: {exc}")
+
+
+def load_audit_logs(limit: int = 100, excel_path=EXCEL_PATH) -> list:
+    """Đọc danh sách nhật ký thay đổi mới nhất từ sheet 'nhat_ky'."""
+    rows = []
+    if _use_gsheets(excel_path):
+        try:
+            ss = _get_gsheet_spreadsheet()
+            ws = ss.worksheet(AUDIT_SHEET_NAME)
+            rows = ws.get_all_values()
+        except Exception:
+            return []
+    else:
+        if not os.path.exists(excel_path):
+            return []
+        wb = openpyxl.load_workbook(excel_path, data_only=True)
+        if AUDIT_SHEET_NAME not in wb.sheetnames:
+            wb.close()
+            return []
+        ws = wb[AUDIT_SHEET_NAME]
+        rows = [[ws.cell(r, c).value for c in range(1, 6)] for r in range(1, ws.max_row + 1)]
+        wb.close()
+
+    items = []
+    for row in rows[1:]:
+        vals = _pad_row(row, 5)
+        if not any(str(v or "").strip() for v in vals):
+            continue
+        items.append({
+            "thoi_gian": str(vals[0] or "").strip(),
+            "nguoi_thuc_hien": str(vals[1] or "").strip(),
+            "hanh_dong": str(vals[2] or "").strip(),
+            "doi_tuong": str(vals[3] or "").strip(),
+            "chi_tiet": str(vals[4] or "").strip(),
+        })
+    items.reverse()
+    return items[:max(1, int(limit or 100))]
+
+
+def _extract_year(val: str) -> int | None:
+    m = re.search(r"\b(1[6-9]\d{2}|20\d{2})\b", str(val or ""))
+    return int(m.group(1)) if m else None
+
+
+def check_data_health(excel_path=EXCEL_PATH) -> dict:
+    """Kiểm tra sức khỏe dữ liệu phả hệ (ID_CHA lỗi/vòng lặp, năm sinh, ngày giỗ, trùng tên)."""
+    data = load_all_data(excel_path)
+    people = data["people"]
+    by_stt = {p["stt"]: p for p in people}
+    issues = []
+
+    seen_under_parent = {}
+    for p in people:
+        stt = p["stt"]
+        name = p["ho_ten"]
+        id_cha = p.get("id_cha") or 0
+
+        # 1. ID_CHA trỏ tới người không tồn tại
+        if isinstance(id_cha, int) and id_cha > 0 and id_cha not in by_stt:
+            issues.append({"muc_do": "error", "stt": stt, "ho_ten": name, "loai": "ID_CHA không tồn tại", "chi_tiet": f"ID_CHA={id_cha} không có trong danh sách."})
+
+        # 2. Vòng lặp ID_CHA
+        visited = {stt}
+        cur = id_cha
+        steps = 0
+        while isinstance(cur, int) and cur in by_stt and steps < 30:
+            if cur in visited:
+                issues.append({"muc_do": "error", "stt": stt, "ho_ten": name, "loai": "Vòng lặp phả hệ", "chi_tiet": f"Chuỗi ID_CHA bị lặp tại STT {cur}."})
+                break
+            visited.add(cur)
+            cur = by_stt[cur].get("id_cha") or 0
+            steps += 1
+
+        # 3. Con sinh trước hoặc quá sát cha/mẹ (< 12 tuổi)
+        c_year = _extract_year(p.get("nam_sinh", ""))
+        parent = by_stt.get(id_cha) if isinstance(id_cha, int) else None
+        if c_year and parent:
+            p_year = _extract_year(parent.get("nam_sinh", ""))
+            if p_year and c_year < p_year + 12:
+                issues.append({"muc_do": "warning", "stt": stt, "ho_ten": name, "loai": "Năm sinh bất thường", "chi_tiet": f"Con sinh {c_year}, cha/mẹ ({parent['ho_ten']}) sinh {p_year}."})
+
+        # 4. Có ngày giỗ nhưng trống năm mất
+        if (p.get("ngay_gio") or "").strip() and not (p.get("nam_mat") or "").strip():
+            issues.append({"muc_do": "info", "stt": stt, "ho_ten": name, "loai": "Thiếu Năm mất/Thọ", "chi_tiet": f"Đã có Ngày giỗ ({p['ngay_gio']}) nhưng ô Năm mất/Thọ đang trống."})
+
+        # 5. Trùng tên chính xác dưới cùng cha/mẹ
+        key = (id_cha, re.sub(r"\s+", " ", name.strip().lower()))
+        if key in seen_under_parent:
+            other = seen_under_parent[key]
+            issues.append({"muc_do": "warning", "stt": stt, "ho_ten": name, "loai": "Trùng tên cùng nhánh", "chi_tiet": f"Trùng tên với #{other} dưới cùng ID_CHA={id_cha}."})
+        else:
+            seen_under_parent[key] = stt
+
+    return {
+        "total_people": len(people),
+        "total_deaths": len(data["deaths"]),
+        "issue_count": len(issues),
+        "issues": issues,
     }
