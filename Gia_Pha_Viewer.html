@@ -5663,7 +5663,7 @@
                     <td style="color: var(--secondary); font-weight: 600;">${p.ngay_gio || "—"}</td>
                     <td style="font-size: 0.88rem;">${p.cha ? (p.cha + (p.me ? " / " + p.me : "")) : "—"}</td>
                     <td style="font-size: 0.88rem;">${p.phoi_ngau || "—"}</td>
-                    <td style="font-size: 0.85rem;">${p.mo_phan || "—"}</td>
+                    <td style="font-size: 0.85rem;">${escapeHtml(p.mo_phan || "—")}${(() => { const m = (p.mo_phan_gps || "").match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/); return m ? `<div style="margin-top:3px;"><a href="https://www.google.com/maps?q=${m[1]},${m[2]}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:#2b6cb0; font-weight:600; text-decoration:none;">🗺️ GPS Maps ↗</a></div>` : ""; })()}</td>
                     <td style="font-size: 0.85rem;">${p.ghi_chu || "—"}</td>
                 `;
         tbody.appendChild(tr);
@@ -5788,7 +5788,7 @@
                     <div><strong>Năm mất / Thọ:</strong> ${escapeHtml(p.nam_mat || "Còn sống hoặc chưa rõ")}</div>
                     <div><strong>Ngày mất cụ thể:</strong> ${escapeHtml(p.ngay_mat || "Chưa ghi nhận")}</div>
                     <div><strong>Ngày giỗ ÂL:</strong> <span style="color: var(--secondary); font-weight: bold;">${escapeHtml(p.ngay_gio || "Chưa ghi nhận")}</span></div>
-                    <div><strong>Mộ phần:</strong> ${escapeHtml(p.mo_phan || "Chưa rõ")}</div>
+                    <div><strong>Mộ phần:</strong> ${escapeHtml(p.mo_phan || "Chưa rõ")}${(() => { const m = (p.mo_phan_gps || "").match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/); return m ? ` <a href="https://www.google.com/maps?q=${m[1]},${m[2]}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-left:6px; padding:2px 8px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; color:#1d4ed8; font-size:0.82rem; font-weight:600; text-decoration:none;">🗺️ Chỉ đường Google Maps (${m[1]}, ${m[2]}) ↗</a>` : ""; })()}</div>
                     <div><strong>Thân phụ (Cha):</strong> ${escapeHtml(p.cha || "—")}</div>
                     <div><strong>Thân mẫu (Mẹ):</strong> ${escapeHtml(p.me || "—")}</div>
                     ${p.nghe_nghiep ? `<div><strong>Nghề nghiệp / Học vấn:</strong> ${escapeHtml(p.nghe_nghiep)}</div>` : ""}

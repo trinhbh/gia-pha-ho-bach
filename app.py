@@ -36,6 +36,7 @@ class PersonPayload(BaseModel):
     me: Optional[str] = ""
     phoi_ngau: Optional[str] = ""
     mo_phan: Optional[str] = ""
+    mo_phan_gps: Optional[str] = ""
     ghi_chu: Optional[str] = ""
     id_cha: Optional[Union[int, str]] = 0
     sdt: Optional[str] = ""

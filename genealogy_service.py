@@ -162,7 +162,7 @@ def _pad_row(vals, size):
 def _build_records_from_rows(indexed_rows):
     records = []
     for row_idx, raw_vals in indexed_rows:
-        vals = _pad_row(raw_vals, 22)
+        vals = _pad_row(raw_vals, 23)
         if not vals[4] or str(vals[4]).strip() == "":
             continue
 
@@ -196,6 +196,7 @@ def _build_records_from_rows(indexed_rows):
             "dia_chi": str(vals[19] or "").strip(),
             "nghe_nghiep": str(vals[20] or "").strip(),
             "thu_tu": str(vals[21] or "").strip(),
+            "mo_phan_gps": str(vals[22] or "").strip(),
         })
 
     stt_to_rec = {r["stt"]: r for r in records}
@@ -372,7 +373,7 @@ def load_all_data(excel_path=EXCEL_PATH):
     wb = openpyxl.load_workbook(excel_path, data_only=True)
     ws_all = wb["Toàn bộ nhân đinh"]
     indexed_people = [
-        (r, [ws_all.cell(row=r, column=c).value for c in range(1, 23)])
+        (r, [ws_all.cell(row=r, column=c).value for c in range(1, 24)])
         for r in range(5, ws_all.max_row + 1)
     ]
     records = _build_records_from_rows(indexed_people)
@@ -489,6 +490,21 @@ def _find_last_data_row(ws, name_col=5):
     return last_row
 
 
+def _normalize_gps(val) -> str:
+    """Chuẩn hóa và kiểm tra tọa độ GPS dạng 'lat, lng'."""
+    s = str(val or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$", s)
+    if not m:
+        raise ValueError("Tọa độ GPS không hợp lệ. Vui lòng nhập dạng 'Vĩ độ, Kinh độ' (VD: 18.6795, 105.6813).")
+    lat = float(m.group(1))
+    lng = float(m.group(2))
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+        raise ValueError("Tọa độ GPS ngoài phạm vi hợp lệ (Lat: -90..90, Long: -180..180).")
+    return f"{lat:.6f}, {lng:.6f}"
+
+
 def _build_person_row_vals(stt, ma, can, doi, ho_ten, payload, cha_name, id_cha):
     return [
         stt,
@@ -513,6 +529,7 @@ def _build_person_row_vals(stt, ma, can, doi, ho_ten, payload, cha_name, id_cha)
         str(payload.get("dia_chi") or "").strip(),
         str(payload.get("nghe_nghiep") or "").strip(),
         str(payload.get("thu_tu") or "").strip(),
+        _normalize_gps(payload.get("mo_phan_gps")),
     ]
 
 
@@ -550,7 +567,7 @@ def add_person(payload, excel_path=EXCEL_PATH):
 
         row_vals = _build_person_row_vals(new_stt, ma, can, doi, ho_ten, payload, cha_name, id_cha)
         target_row = last_row + 1
-        ws.update(f"A{target_row}:V{target_row}", [row_vals])
+        ws.update(f"A{target_row}:W{target_row}", [row_vals])
 
         sub_name = SUB_SHEET_MAP.get(can)
         if sub_name:
@@ -649,7 +666,7 @@ def update_person(stt, payload, excel_path=EXCEL_PATH):
             cha_name = stt_to_name[id_cha]
 
         row_vals = _build_person_row_vals(int(stt), ma, can, doi, ho_ten, payload, cha_name, id_cha)
-        ws.update(f"A{target_row}:V{target_row}", [row_vals])
+        ws.update(f"A{target_row}:W{target_row}", [row_vals])
 
         for idx, row in enumerate(all_rows):
             if idx >= 4 and len(row) > 15 and _parse_id_cha(row[15]) == int(stt):
@@ -960,6 +977,7 @@ def export_public_html(
             "me": r["me"],
             "phoi_ngau": r["phoi_ngau"],
             "mo_phan": r["mo_phan"],
+            "mo_phan_gps": r.get("mo_phan_gps", ""),
             "ghi_chu": r["ghi_chu"],
             "id_cha": r["id_cha"],
             "sdt": "" if hide_private else r["sdt"],
@@ -1145,7 +1163,7 @@ def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
         if new_main_rows:
             start_r = last_row + 1
             end_r = last_row + len(new_main_rows)
-            ws.update(f"A{start_r}:V{end_r}", new_main_rows)
+            ws.update(f"A{start_r}:W{end_r}", new_main_rows)
             for sub_name, sub_list in new_sub_rows.items():
                 try:
                     ws_sub = ss.worksheet(sub_name)
