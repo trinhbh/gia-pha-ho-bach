@@ -1081,9 +1081,11 @@
                 </div>
                 <div class="atree-actions">
                     ${hasKids ? `<button type="button" class="atree-toggle" onclick="toggleAdminTreeNode(${node.stt})">${isExpanded ? "–" : "+"} (${node._children.length} con)</button>` : ""}
-                    <button type="button" class="btn btn-green btn-sm auth-only" onclick="openQuickChildModal(${node.stt})">➕ Con</button>
-                    <button type="button" class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${node.stt})">✏️ Sửa</button>
-                    <button type="button" class="btn btn-danger btn-sm auth-only" onclick="deletePerson(${node.stt}, '${escapeHtml(node.ho_ten)}')">🗑️</button>
+                    ${canEditBranch(node.can) ? `
+                        <button type="button" class="btn btn-green btn-sm auth-only" onclick="openQuickChildModal(${node.stt})">➕ Con</button>
+                        <button type="button" class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${node.stt})">✏️ Sửa</button>
+                        <button type="button" class="btn btn-danger btn-sm auth-only" onclick="deletePerson(${node.stt}, '${escapeHtml(node.ho_ten)}')">🗑️</button>
+                    ` : ""}
                 </div>
             `;
             li.appendChild(card);
@@ -1402,6 +1404,12 @@
             }
         });
 
+        function canEditBranch(canName) {
+            if (!currentUser) return false;
+            if (!currentUser.allowed_cans || currentUser.allowed_cans.length === 0) return true;
+            return currentUser.allowed_cans.includes(String(canName || "").trim());
+        }
+
         function renderPeople() {
             const q = document.getElementById("searchInput").value.toLowerCase().trim();
             const can = document.getElementById("canFilter").value;
@@ -1446,9 +1454,11 @@
                     </td>
                     <td>${contactHtml || '<span style="color:#9ca3af;">—</span>'}</td>
                     <td style="white-space: nowrap;">
-                        <button class="btn btn-green btn-sm auth-only" title="Thêm nhanh con của người này" onclick="openQuickChildModal(${p.stt})">➕ Con</button>
-                        <button class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${p.stt})">✏️ Sửa</button>
-                        <button class="btn btn-danger btn-sm auth-only" onclick="deletePerson(${p.stt}, '${escapeHtml(p.ho_ten)}')">🗑️</button>
+                        ${canEditBranch(p.can) ? `
+                            <button class="btn btn-green btn-sm auth-only" title="Thêm nhanh con của người này" onclick="openQuickChildModal(${p.stt})">➕ Con</button>
+                            <button class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${p.stt})">✏️ Sửa</button>
+                            <button class="btn btn-danger btn-sm auth-only" onclick="deletePerson(${p.stt}, '${escapeHtml(p.ho_ten)}')">🗑️</button>
+                        ` : '<span style="font-size:0.78rem; color:var(--muted);">Chỉ xem</span>'}
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -1608,6 +1618,10 @@
                 document.getElementById("personModalTitle").textContent = "Thêm Con Cháu Mới";
                 document.getElementById("f_stt").value = "";
                 selectFather(0, true);
+                if (currentUser && currentUser.allowed_cans && currentUser.allowed_cans.length) {
+                    const canEl = document.getElementById("f_can");
+                    if (canEl) canEl.value = currentUser.allowed_cans[0];
+                }
             }
             document.getElementById("personModal").classList.add("active");
         }
@@ -1936,10 +1950,13 @@
 
             if (isEditor) {
                 if (banner) banner.style.display = "none";
+                const scopeBadge = (currentUser.allowed_cans && currentUser.allowed_cans.length)
+                    ? ` • Phạm vi: ${escapeHtml(currentUser.allowed_cans.join(", "))}`
+                    : "";
                 area.innerHTML = `
                     <div class="user-chip">
                         ${currentUser.picture ? `<img src="${escapeHtml(currentUser.picture)}" alt="avatar">` : ""}
-                        <span><strong>${escapeHtml(currentUser.name)}</strong> (${escapeHtml(currentUser.role)})</span>
+                        <span><strong>${escapeHtml(currentUser.name)}</strong> (${escapeHtml(currentUser.role)}${scopeBadge})</span>
                         <button class="btn btn-light btn-sm" onclick="logoutUser()" style="padding:2px 8px; font-size:0.75rem;">Đăng xuất</button>
                     </div>
                 `;
@@ -2013,6 +2030,8 @@
             }
             currentUser = data.user;
             renderAuthUI();
+            renderPeople();
+            if (currentPeopleView === "tree") renderAdminTree();
             showToast(`Xin chào ${currentUser.name}! Đã mở khóa quyền chỉnh sửa.`, "success");
         }
 
@@ -2020,6 +2039,8 @@
             await fetch("/api/auth/logout", { method: "POST" });
             currentUser = null;
             renderAuthUI();
+            renderPeople();
+            if (currentPeopleView === "tree") renderAdminTree();
             showToast("Đã đăng xuất.", "success");
         }
 

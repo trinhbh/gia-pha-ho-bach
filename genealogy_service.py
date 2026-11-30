@@ -400,6 +400,23 @@ def load_all_data(excel_path=EXCEL_PATH):
     return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths}
 
 
+def parse_allowed_cans(role_str: str):
+    """Phân tích danh sách Can được phép sửa từ cột Vai trò (None = toàn quyền)."""
+    s = str(role_str or "").strip()
+    if not s:
+        return None
+    low = s.lower()
+    cans = []
+    for num in ("1", "2", "3", "4"):
+        if re.search(rf"\bcan\s*{num}\b", low):
+            cans.append(f"Can {num}")
+    if "tiểu chi 1" in low or "tieu chi 1" in low:
+        cans.append("Tiểu Chi 1")
+    if "trung chi 2" in low or "trung chi ii" in low:
+        cans.append("Trung Chi 2")
+    return cans if cans else None
+
+
 def load_authorized_users(excel_path=EXCEL_PATH) -> dict:
     """Đọc danh sách tài khoản được phép chỉnh sửa từ sheet 'nguoi_dung'."""
     rows = []
@@ -454,10 +471,12 @@ def load_authorized_users(excel_path=EXCEL_PATH) -> dict:
         status_lower = status.lower()
         if status_lower in ("khóa", "khoa", "inactive", "disabled", "0", "false"):
             continue
+        role_val = str(row[role_col] if len(row) > role_col else "").strip() or "Biên tập"
         users[email] = {
             "email": email,
             "name": str(row[name_col] if len(row) > name_col else "").strip() or email,
-            "role": str(row[role_col] if len(row) > role_col else "").strip() or "Biên tập",
+            "role": role_val,
+            "allowed_cans": parse_allowed_cans(role_val),
             "status": status or "Hoạt động",
         }
     return users

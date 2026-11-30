@@ -91,6 +91,7 @@ def _get_current_user(request: Request, response: Response | None = None) -> Opt
         "email": authorized["email"],
         "name": session_data.get("name") or authorized["name"],
         "role": authorized["role"],
+        "allowed_cans": authorized.get("allowed_cans"),
         "picture": session_data.get("picture", ""),
     }
     if response is not None and auth.should_refresh_session(session_data):
@@ -106,6 +107,15 @@ def require_editor(request: Request) -> dict:
     if not user:
         raise HTTPException(status_code=403, detail="Email của bạn không có trong danh sách sheet 'nguoi_dung' hoặc đã bị khóa quyền.")
     return user
+
+
+def _require_can_permission(user: dict, can_name: str):
+    allowed = user.get("allowed_cans")
+    if allowed is not None and str(can_name or "").strip() not in allowed:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Tài khoản của bạn chỉ được phép chỉnh sửa nhánh: {', '.join(allowed)}.",
+        )
 
 
 def _sync_viewer():
@@ -168,6 +178,7 @@ def login_with_google(payload: GoogleLoginPayload, request: Request, response: R
         "email": authorized["email"],
         "name": g_user["name"] or authorized["name"],
         "role": authorized["role"],
+        "allowed_cans": authorized.get("allowed_cans"),
         "picture": g_user.get("picture", ""),
     }
     _set_session_cookie(response, request, user_info)
@@ -190,6 +201,7 @@ def get_all_data():
 
 @app.post("/api/people")
 def create_person(payload: PersonPayload, user: dict = Depends(require_editor)):
+    _require_can_permission(user, payload.can or "Can 2")
     try:
         new_stt = svc.add_person(payload.model_dump())
         svc.append_audit_log(user["email"], "Thêm nhân đinh", f"#{new_stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
@@ -203,6 +215,12 @@ def create_person(payload: PersonPayload, user: dict = Depends(require_editor)):
 
 @app.put("/api/people/{stt}")
 def edit_person(stt: int, payload: PersonPayload, user: dict = Depends(require_editor)):
+    if user.get("allowed_cans") is not None:
+        existing = next((p for p in svc.load_all_data()["people"] if p["stt"] == stt), None)
+        if not existing:
+            raise HTTPException(status_code=404, detail=f"Không tìm thấy nhân đinh có STT {stt}.")
+        _require_can_permission(user, existing.get("can", ""))
+        _require_can_permission(user, payload.can or existing.get("can", ""))
     try:
         svc.update_person(stt, payload.model_dump())
         svc.append_audit_log(user["email"], "Cập nhật nhân đinh", f"#{stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
@@ -216,8 +234,14 @@ def edit_person(stt: int, payload: PersonPayload, user: dict = Depends(require_e
 
 @app.delete("/api/people/{stt}")
 def remove_person(stt: int, force: bool = Query(False), user: dict = Depends(require_editor)):
+    if user.get("allowed_cans") is not None:
+        existing = next((p for p in svc.load_all_data()["people"] if p["stt"] == stt), None)
+        if not existing:
+            raise HTTPException(status_code=404, detail=f"Không tìm thấy nhân đinh có STT {stt}.")
+        _require_can_permission(user, existing.get("can", ""))
     try:
         svc.delete_person(stt, force=force)
+        svc.append_audit_log(user["email"], "Xóa nhân đinh", f"STT {stt}", f"force={force}")
         _sync_viewer()
         return {"status": "ok", "message": f"Đã xóa nhân đinh STT {stt}."}
     except ValueError as exc:
@@ -283,6 +307,8 @@ def audit_logs_tool(limit: int = Query(100), user: dict = Depends(require_editor
 
 @app.post("/api/tools/extract-addresses")
 def extract_addresses_tool(user: dict = Depends(require_editor)):
+    if user.get("allowed_cans") is not None:
+        raise HTTPException(status_code=403, detail="Chỉ tài khoản Admin toàn tộc mới được chạy công cụ đồng bộ hàng loạt.")
     try:
         res = svc.fill_missing_addresses_from_notes()
         svc.append_audit_log(
