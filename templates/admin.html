@@ -435,6 +435,7 @@
                             <button type="button" id="btnViewTable" class="active" onclick="setPeopleView('table')">📋 Dạng Bảng</button>
                             <button type="button" id="btnViewTree" onclick="setPeopleView('tree')">🌳 Dạng Cây</button>
                         </div>
+                        <button type="button" class="btn btn-light auth-only" onclick="extractAddressesFromNotes()" title="Tự động điền Nơi ở hiện tại cho các ô đang trống từ Tiểu sử">📍 Trích xuất Nơi ở</button>
                         <button class="btn btn-primary auth-only" onclick="openPersonModal()">➕ Thêm Con Cháu</button>
                     </div>
                 </div>
@@ -1748,6 +1749,23 @@
         function quickExportHtml() {
             const hidePrivate = document.getElementById("hidePrivateToggle")?.checked || false;
             exportHtml(hidePrivate);
+        }
+
+        async function extractAddressesFromNotes() {
+            if (!confirm("Hệ thống sẽ đọc mục Tiểu sử để tự động điền 'Nơi ở hiện tại' cho các nhân đinh còn sống đang để trống (không ghi đè ô đã có). Tiếp tục?")) {
+                return;
+            }
+            const res = await fetch("/api/tools/extract-addresses", {
+                method: "POST",
+                credentials: "same-origin",
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showToast(data.detail || "Lỗi khi trích xuất nơi ở", "error");
+                return;
+            }
+            showToast(data.message, "success");
+            await loadData();
         }
 
         function exportHtmlFromTab() {

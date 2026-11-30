@@ -260,6 +260,21 @@ def remove_death(row_idx: int, user: dict = Depends(require_editor)):
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@app.post("/api/tools/extract-addresses")
+def extract_addresses_tool(user: dict = Depends(require_editor)):
+    try:
+        res = svc.fill_missing_addresses_from_notes()
+        _sync_viewer()
+        return {
+            "status": "ok",
+            "updated_count": res["updated_count"],
+            "updated": res["updated"],
+            "message": f"Đã trích xuất và cập nhật Nơi ở hiện tại cho {res['updated_count']} nhân đinh (giữ nguyên các ô đã có).",
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @app.post("/api/export-html")
 def export_html(payload: ExportPayload, user: dict = Depends(require_editor)):
     try:

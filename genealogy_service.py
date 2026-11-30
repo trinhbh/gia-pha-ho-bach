@@ -1019,3 +1019,58 @@ def export_public_html(
         "hide_private": hide_private,
         "html_content": html_content,
     }
+
+
+def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
+    """Trích xuất 'Nơi ở hiện tại' từ tiểu sử cho các dòng đang trống (Google Sheets hoặc Excel)."""
+    from extract_addresses import extract_residence_from_note
+
+    updated = []
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        ws = ss.worksheet("Toàn bộ nhân đinh")
+        all_rows = ws.get_all_values()
+        batch_updates = []
+        for idx, row in enumerate(all_rows):
+            if idx < 4:
+                continue
+            ho_ten = str(row[4]).strip() if len(row) > 4 else ""
+            if not ho_ten:
+                continue
+            existing_addr = str(row[19]).strip() if len(row) > 19 else ""
+            if existing_addr:
+                continue
+            stt = str(row[0]).strip() if len(row) > 0 else ""
+            nam_mat = str(row[8]).strip() if len(row) > 8 else ""
+            ngay_gio = str(row[9]).strip() if len(row) > 9 else ""
+            ghi_chu = str(row[14]).strip() if len(row) > 14 else ""
+            ngay_mat = str(row[16]).strip() if len(row) > 16 else ""
+            addr = extract_residence_from_note(ghi_chu, nam_mat, ngay_mat, ngay_gio)
+            if addr:
+                batch_updates.append({"range": f"T{idx + 1}", "values": [[addr]]})
+                updated.append({"stt": stt, "ho_ten": ho_ten, "dia_chi": addr})
+        if batch_updates:
+            ws.batch_update(batch_updates)
+        return {"updated_count": len(updated), "updated": updated}
+
+    wb = openpyxl.load_workbook(excel_path)
+    ws = wb["Toàn bộ nhân đinh"]
+    for r in range(5, ws.max_row + 1):
+        ho_ten = str(ws.cell(r, 5).value or "").strip()
+        if not ho_ten:
+            continue
+        existing_addr = str(ws.cell(r, 20).value or "").strip()
+        if existing_addr:
+            continue
+        stt = ws.cell(r, 1).value
+        nam_mat = str(ws.cell(r, 9).value or "").strip()
+        ngay_gio = str(ws.cell(r, 10).value or "").strip()
+        ghi_chu = str(ws.cell(r, 15).value or "").strip()
+        ngay_mat = str(ws.cell(r, 17).value or "").strip()
+        addr = extract_residence_from_note(ghi_chu, nam_mat, ngay_mat, ngay_gio)
+        if addr:
+            ws.cell(r, 20).value = addr
+            updated.append({"stt": stt, "ho_ten": ho_ten, "dia_chi": addr})
+    if updated:
+        wb.save(excel_path)
+    return {"updated_count": len(updated), "updated": updated}
