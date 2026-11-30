@@ -406,7 +406,7 @@
             <div class="card">
                 <div class="toolbar">
                     <div class="filters">
-                        <input type="text" id="searchInput" class="search-box" placeholder="Tìm tên, SĐT, địa chỉ, năm sinh, ngày giỗ..." oninput="onPeopleFilterChange()">
+                        <input type="text" id="searchInput" class="search-box" placeholder="Tìm tên, SĐT, địa chỉ, năm sinh, ngày giỗ..." oninput="onPeopleFilterChange()" onkeydown="handleTreeSearchKeydown(event)">
                         <select id="canFilter" onchange="onPeopleFilterChange(true)">
                             <option value="ALL">Tất cả các Can</option>
                             <option value="Trung Chi 2">Trung Chi 2 (Khởi phát)</option>
@@ -466,7 +466,7 @@
                             <button type="button" class="atree-pill" onclick="setTreeBranch('Can 4', this)">Can 4 (Tổ Kế)</button>
                         </div>
                         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                            <input type="text" id="treeSearchInput" placeholder="🔍 Tìm nhanh trên cây..." oninput="searchAdminTree(true)" style="min-width:200px;">
+                            <input type="text" id="treeSearchInput" placeholder="🔍 Tìm nhanh trên cây..." oninput="searchAdminTree(true)" onkeydown="handleTreeSearchKeydown(event)" style="min-width:200px;">
                             <button type="button" class="btn btn-light btn-sm" onclick="toggleAllAdminTree(true)">➕ Mở hết</button>
                             <button type="button" class="btn btn-light btn-sm" onclick="toggleAllAdminTree(false)">➖ Thu gọn</button>
                         </div>
@@ -1096,6 +1096,36 @@
             });
         }
 
+        let _treeScrollTimer = null;
+        let _treeMatchIndex = 0;
+
+        function scrollToTreeHighlight(index = 0) {
+            const matches = Array.from(document.querySelectorAll("#adminTreeRoot .atree-node.highlight"));
+            if (matches.length === 0) return;
+            _treeMatchIndex = ((index % matches.length) + matches.length) % matches.length;
+            const target = matches[_treeMatchIndex];
+            // Đảm bảo tất cả nhánh cha của target đang mở trước khi tính tọa độ cuộn
+            let parentLi = target.closest(".atree-item")?.parentElement?.closest(".atree-item");
+            while (parentLi) {
+                const pStt = parseInt(parentLi.id.replace("atree-item-", ""), 10);
+                parentLi.classList.remove("collapsed");
+                expandedTreeStts.add(pStt);
+                parentLi = parentLi.parentElement?.closest(".atree-item");
+            }
+            requestAnimationFrame(() => {
+                const rect = target.getBoundingClientRect();
+                const targetTop = Math.max(0, rect.top + window.scrollY - Math.round(window.innerHeight * 0.32));
+                window.scrollTo({ top: targetTop, behavior: "smooth" });
+            });
+        }
+
+        function handleTreeSearchKeydown(e) {
+            if (e.key === "Enter" && currentPeopleView === "tree") {
+                e.preventDefault();
+                scrollToTreeHighlight(_treeMatchIndex + 1);
+            }
+        }
+
         function searchAdminTree(fromTreeInput = false) {
             const treeEl = document.getElementById("treeSearchInput");
             const topEl = document.getElementById("searchInput");
@@ -1109,7 +1139,6 @@
             document.querySelectorAll("#adminTreeRoot .atree-node").forEach(n => n.classList.remove("highlight"));
             if (!q && doiVal === "ALL") return;
 
-            let firstEl = null;
             appData.people.forEach(p => {
                 if (doiVal !== "ALL" && p.doi !== doiVal) return;
                 const hay = stripAccents(`${p.ho_ten} ${p.huy} ${p.ma} ${p.sdt} ${p.phoi_ngau} ${p.dia_chi} ${p.nam_sinh} ${p.ngay_gio}`);
@@ -1117,7 +1146,6 @@
                     const nodeEl = document.getElementById(`atree-node-${p.stt}`);
                     if (nodeEl) {
                         nodeEl.classList.add("highlight");
-                        if (!firstEl) firstEl = nodeEl;
                         let parentLi = nodeEl.closest(".atree-item")?.parentElement?.closest(".atree-item");
                         while (parentLi) {
                             const pStt = parseInt(parentLi.id.replace("atree-item-", ""), 10);
@@ -1133,7 +1161,10 @@
                     }
                 }
             });
-            if (firstEl) firstEl.scrollIntoView({ behavior: "smooth", block: "center" });
+
+            _treeMatchIndex = 0;
+            clearTimeout(_treeScrollTimer);
+            _treeScrollTimer = setTimeout(() => scrollToTreeHighlight(0), 120);
         }
 
         let fatherTreeNodes = [];
