@@ -92,6 +92,7 @@ def _get_current_user(request: Request, response: Response | None = None) -> Opt
         "name": session_data.get("name") or authorized["name"],
         "role": authorized["role"],
         "allowed_cans": authorized.get("allowed_cans"),
+        "allowed_nodes": authorized.get("allowed_nodes") or [],
         "picture": session_data.get("picture", ""),
     }
     if response is not None and auth.should_refresh_session(session_data):
@@ -109,6 +110,10 @@ def require_editor(request: Request) -> dict:
     return user
 
 
+def _is_scoped_user(user: dict) -> bool:
+    return bool(user.get("allowed_cans") or user.get("allowed_nodes"))
+
+
 def _require_can_permission(user: dict, can_name: str):
     allowed = user.get("allowed_cans")
     if allowed is not None and str(can_name or "").strip() not in allowed:
@@ -116,6 +121,35 @@ def _require_can_permission(user: dict, can_name: str):
             status_code=403,
             detail=f"Tài khoản của bạn chỉ được phép chỉnh sửa nhánh: {', '.join(allowed)}.",
         )
+
+
+def _require_node_permission(user: dict, target_stt: int | None = None, parent_id=None, can_name: str = ""):
+    if not _is_scoped_user(user):
+        return
+    people = svc.load_all_data()["people"]
+    allowed_set = svc.get_authorized_stt_set(user, people)
+    if allowed_set is None:
+        return
+
+    if target_stt is not None:
+        if not any(p["stt"] == target_stt for p in people):
+            raise HTTPException(status_code=404, detail=f"Không tìm thấy nhân đinh có STT {target_stt}.")
+        if target_stt not in allowed_set:
+            raise HTTPException(status_code=403, detail=f"Bạn không có quyền chỉnh sửa node #{target_stt} (nằm ngoài phạm vi được cấp).")
+
+    if parent_id is not None:
+        pid_int = svc._parse_id_cha(parent_id)
+        if user.get("allowed_nodes"):
+            if not isinstance(pid_int, int) or pid_int <= 0 or pid_int not in allowed_set:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Tài khoản phân quyền theo Node chỉ được thêm/gắn con dưới các node thuộc phạm vi được cấp.",
+                )
+        elif user.get("allowed_cans"):
+            if isinstance(pid_int, int) and pid_int > 0 and pid_int not in allowed_set:
+                raise HTTPException(status_code=403, detail="Thân phụ được chọn nằm ngoài nhánh Can bạn quản lý.")
+            if can_name:
+                _require_can_permission(user, can_name)
 
 
 def _sync_viewer():
@@ -179,6 +213,7 @@ def login_with_google(payload: GoogleLoginPayload, request: Request, response: R
         "name": g_user["name"] or authorized["name"],
         "role": authorized["role"],
         "allowed_cans": authorized.get("allowed_cans"),
+        "allowed_nodes": authorized.get("allowed_nodes") or [],
         "picture": g_user.get("picture", ""),
     }
     _set_session_cookie(response, request, user_info)
@@ -201,7 +236,7 @@ def get_all_data():
 
 @app.post("/api/people")
 def create_person(payload: PersonPayload, user: dict = Depends(require_editor)):
-    _require_can_permission(user, payload.can or "Can 2")
+    _require_node_permission(user, parent_id=payload.id_cha, can_name=payload.can or "Can 2")
     try:
         new_stt = svc.add_person(payload.model_dump())
         svc.append_audit_log(user["email"], "Thêm nhân đinh", f"#{new_stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
@@ -215,12 +250,7 @@ def create_person(payload: PersonPayload, user: dict = Depends(require_editor)):
 
 @app.put("/api/people/{stt}")
 def edit_person(stt: int, payload: PersonPayload, user: dict = Depends(require_editor)):
-    if user.get("allowed_cans") is not None:
-        existing = next((p for p in svc.load_all_data()["people"] if p["stt"] == stt), None)
-        if not existing:
-            raise HTTPException(status_code=404, detail=f"Không tìm thấy nhân đinh có STT {stt}.")
-        _require_can_permission(user, existing.get("can", ""))
-        _require_can_permission(user, payload.can or existing.get("can", ""))
+    _require_node_permission(user, target_stt=stt, parent_id=payload.id_cha, can_name=payload.can or "")
     try:
         svc.update_person(stt, payload.model_dump())
         svc.append_audit_log(user["email"], "Cập nhật nhân đinh", f"#{stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
@@ -234,11 +264,7 @@ def edit_person(stt: int, payload: PersonPayload, user: dict = Depends(require_e
 
 @app.delete("/api/people/{stt}")
 def remove_person(stt: int, force: bool = Query(False), user: dict = Depends(require_editor)):
-    if user.get("allowed_cans") is not None:
-        existing = next((p for p in svc.load_all_data()["people"] if p["stt"] == stt), None)
-        if not existing:
-            raise HTTPException(status_code=404, detail=f"Không tìm thấy nhân đinh có STT {stt}.")
-        _require_can_permission(user, existing.get("can", ""))
+    _require_node_permission(user, target_stt=stt)
     try:
         svc.delete_person(stt, force=force)
         svc.append_audit_log(user["email"], "Xóa nhân đinh", f"STT {stt}", f"force={force}")

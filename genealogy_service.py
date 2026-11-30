@@ -417,6 +417,66 @@ def parse_allowed_cans(role_str: str):
     return cans if cans else None
 
 
+def parse_allowed_nodes(role_str: str):
+    """Phân tích danh sách Node (STT hoặc Mã ĐD) được cấp quyền từ cột Vai trò."""
+    s = str(role_str or "").strip()
+    if not s:
+        return []
+    nodes = []
+    # Bắt dạng: Node 14, #14, STT 14
+    for m in re.finditer(r"(?:node\s*|stt\s*|#)(\d+)\b", s, flags=re.IGNORECASE):
+        val = str(int(m.group(1)))
+        if val not in nodes:
+            nodes.append(val)
+    # Bắt dạng Mã định danh: C1-D6-01, TC1-D1-01, KP-01
+    for m in re.finditer(r"\b(?:C[1-4]-D\d+-\d+|TC\d+-D\d+-\d+|KP-\d+)\b", s, flags=re.IGNORECASE):
+        code = m.group(0).upper()
+        if code not in nodes:
+            nodes.append(code)
+    return nodes
+
+
+def get_authorized_stt_set(user: dict, people: list):
+    """
+    Trả về tập hợp STT mà user có toàn quyền (node được cấp + toàn bộ hậu duệ bên dưới).
+    Trả về None nếu user có toàn quyền (Admin / Biên tập).
+    """
+    allowed_cans = user.get("allowed_cans") or []
+    allowed_nodes = user.get("allowed_nodes") or []
+    if not allowed_cans and not allowed_nodes:
+        return None
+
+    by_ma = {str(p.get("ma") or "").strip().upper(): p["stt"] for p in people if p.get("ma")}
+    children_map = {}
+    allowed_set = set()
+    queue = []
+
+    for p in people:
+        pid = p.get("id_cha") or 0
+        if isinstance(pid, int) and pid > 0:
+            children_map.setdefault(pid, []).append(p["stt"])
+        if allowed_cans and p.get("can") in allowed_cans:
+            if p["stt"] not in allowed_set:
+                allowed_set.add(p["stt"])
+                queue.append(p["stt"])
+
+    for tok in allowed_nodes:
+        t = str(tok).strip()
+        stt_val = int(t) if t.isdigit() else by_ma.get(t.upper())
+        if stt_val and stt_val not in allowed_set:
+            allowed_set.add(stt_val)
+            queue.append(stt_val)
+
+    while queue:
+        cur = queue.pop(0)
+        for child_stt in children_map.get(cur, []):
+            if child_stt not in allowed_set:
+                allowed_set.add(child_stt)
+                queue.append(child_stt)
+
+    return allowed_set
+
+
 def load_authorized_users(excel_path=EXCEL_PATH) -> dict:
     """Đọc danh sách tài khoản được phép chỉnh sửa từ sheet 'nguoi_dung'."""
     rows = []
@@ -477,6 +537,7 @@ def load_authorized_users(excel_path=EXCEL_PATH) -> dict:
             "name": str(row[name_col] if len(row) > name_col else "").strip() or email,
             "role": role_val,
             "allowed_cans": parse_allowed_cans(role_val),
+            "allowed_nodes": parse_allowed_nodes(role_val),
             "status": status or "Hoạt động",
         }
     return users

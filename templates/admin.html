@@ -1080,7 +1080,7 @@
                 </div>
                 <div class="atree-actions">
                     ${hasKids ? `<button type="button" class="atree-toggle" onclick="toggleAdminTreeNode(${node.stt})">${isExpanded ? "–" : "+"} (${node._children.length} con)</button>` : ""}
-                    ${canEditBranch(node.can) ? `
+                    ${canEditPerson(node) ? `
                         <button type="button" class="btn btn-green btn-sm auth-only" onclick="openQuickChildModal(${node.stt})">➕ Con</button>
                         <button type="button" class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${node.stt})">✏️ Sửa</button>
                         <button type="button" class="btn btn-danger btn-sm auth-only" onclick="deletePerson(${node.stt}, '${escapeHtml(node.ho_ten)}')">🗑️</button>
@@ -1253,7 +1253,8 @@
                     dfs(p, 0, p.cha || "");
                 }
             });
-            fatherTreeNodes = result;
+            const editable = computeEditableSttSet();
+            fatherTreeNodes = editable === null ? result : result.filter(item => editable.has(item.person.stt));
         }
 
         function populateFatherDropdown(excludeStt = null) {
@@ -1403,10 +1404,55 @@
             }
         });
 
-        function canEditBranch(canName) {
-            if (!currentUser) return false;
-            if (!currentUser.allowed_cans || currentUser.allowed_cans.length === 0) return true;
-            return currentUser.allowed_cans.includes(String(canName || "").trim());
+        function computeEditableSttSet() {
+            if (!currentUser) return new Set();
+            const cans = currentUser.allowed_cans || [];
+            const nodes = currentUser.allowed_nodes || [];
+            if (cans.length === 0 && nodes.length === 0) return null; // Toàn quyền
+
+            const byMa = {};
+            const childrenMap = {};
+            const allowed = new Set();
+            const queue = [];
+
+            appData.people.forEach(p => {
+                if (p.ma) byMa[String(p.ma).trim().toUpperCase()] = p.stt;
+                const pid = p.id_cha || 0;
+                if (pid > 0) {
+                    if (!childrenMap[pid]) childrenMap[pid] = [];
+                    childrenMap[pid].push(p.stt);
+                }
+                if (cans.length > 0 && cans.includes(p.can) && !allowed.has(p.stt)) {
+                    allowed.add(p.stt);
+                    queue.push(p.stt);
+                }
+            });
+
+            nodes.forEach(tok => {
+                const s = String(tok).trim();
+                const sttVal = /^\d+$/.test(s) ? parseInt(s, 10) : byMa[s.toUpperCase()];
+                if (sttVal && !allowed.has(sttVal)) {
+                    allowed.add(sttVal);
+                    queue.push(sttVal);
+                }
+            });
+
+            while (queue.length > 0) {
+                const cur = queue.shift();
+                (childrenMap[cur] || []).forEach(cid => {
+                    if (!allowed.has(cid)) {
+                        allowed.add(cid);
+                        queue.push(cid);
+                    }
+                });
+            }
+            return allowed;
+        }
+
+        function canEditPerson(p) {
+            if (!currentUser || !p) return false;
+            const editable = computeEditableSttSet();
+            return editable === null || editable.has(p.stt);
         }
 
         function renderPeople() {
@@ -1453,7 +1499,7 @@
                     </td>
                     <td>${contactHtml || '<span style="color:#9ca3af;">—</span>'}</td>
                     <td style="white-space: nowrap;">
-                        ${canEditBranch(p.can) ? `
+                        ${canEditPerson(p) ? `
                             <button class="btn btn-green btn-sm auth-only" title="Thêm nhanh con của người này" onclick="openQuickChildModal(${p.stt})">➕ Con</button>
                             <button class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${p.stt})">✏️ Sửa</button>
                             <button class="btn btn-danger btn-sm auth-only" onclick="deletePerson(${p.stt}, '${escapeHtml(p.ho_ten)}')">🗑️</button>
@@ -1616,10 +1662,16 @@
             } else {
                 document.getElementById("personModalTitle").textContent = "Thêm Con Cháu Mới";
                 document.getElementById("f_stt").value = "";
-                selectFather(0, true);
-                if (currentUser && currentUser.allowed_cans && currentUser.allowed_cans.length) {
-                    const canEl = document.getElementById("f_can");
-                    if (canEl) canEl.value = currentUser.allowed_cans[0];
+                const editable = computeEditableSttSet();
+                if (currentUser && currentUser.allowed_nodes && currentUser.allowed_nodes.length && editable && editable.size > 0) {
+                    const firstAllowedStt = Array.from(editable)[0];
+                    selectFather(firstAllowedStt, false);
+                } else {
+                    selectFather(0, true);
+                    if (currentUser && currentUser.allowed_cans && currentUser.allowed_cans.length) {
+                        const canEl = document.getElementById("f_can");
+                        if (canEl) canEl.value = currentUser.allowed_cans[0];
+                    }
                 }
             }
             document.getElementById("personModal").classList.add("active");
@@ -1949,9 +2001,10 @@
 
             if (isEditor) {
                 if (banner) banner.style.display = "none";
-                const scopeBadge = (currentUser.allowed_cans && currentUser.allowed_cans.length)
-                    ? ` • Phạm vi: ${escapeHtml(currentUser.allowed_cans.join(", "))}`
-                    : "";
+                const scopes = [];
+                if (currentUser.allowed_cans && currentUser.allowed_cans.length) scopes.push(currentUser.allowed_cans.join(", "));
+                if (currentUser.allowed_nodes && currentUser.allowed_nodes.length) scopes.push(`Node ${currentUser.allowed_nodes.join(", ")}`);
+                const scopeBadge = scopes.length ? ` • Phạm vi: ${escapeHtml(scopes.join(" | "))}` : "";
                 area.innerHTML = `
                     <div class="user-chip">
                         ${currentUser.picture ? `<img src="${escapeHtml(currentUser.picture)}" alt="avatar">` : ""}
