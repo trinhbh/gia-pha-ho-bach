@@ -1092,7 +1092,7 @@ def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
                     batch_updates.append({"range": f"T{idx + 1}", "values": [[addr]]})
                     updated.append({"stt": stt_str, "ho_ten": ho_ten, "dia_chi": addr})
 
-            if gioi_tinh.lower() == "nữ" and ghi_chu and stt_int > 0:
+            if gioi_tinh.lower() == "nữ" and ho_ten.lower().startswith("bạch ") and ghi_chu and stt_int > 0:
                 female_mothers.append({
                     "stt": stt_int,
                     "ten": ho_ten,
@@ -1204,7 +1204,7 @@ def fill_missing_addresses_from_notes(excel_path=EXCEL_PATH):
     for p in data["people"]:
         children_by_parent.setdefault(p.get("id_cha") or 0, set()).add(norm_name(p["ho_ten"]))
     for p in data["people"]:
-        if (p.get("gioi_tinh") or "").strip().lower() == "nữ":
+        if (p.get("gioi_tinh") or "").strip().lower() == "nữ" and (p.get("ho_ten") or "").strip().lower().startswith("bạch "):
             mo = {**p, "ten": p["ho_ten"]}
             kids = extract_maternal_children_for_mother(mo, children_by_parent.get(p["stt"], set()))
             for k in kids:
