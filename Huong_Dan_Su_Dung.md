@@ -88,7 +88,7 @@ Trong bản in gia phả gốc năm 2014, một số trang sơ đồ vẽ hình 
    - Cụ Bạch Hưng Lực sinh 4 con trai: Mậu, Phượng, Trường, Lường.
    - Liệt sỹ Bạch Hưng Xuân sinh 2 con trai: Cầm, Quyền.
 3. **Can 4:** Cụ Bạch Hưng Kế (húy Cơ, sinh 1854) vô tự, được chi họ phụng tự: trước đây là Liệt sỹ Bạch Hưng Đình, nay là ông Bạch Hưng Phú tiếp nối thờ tự chu toàn tại gia đường.
-4. **Trích xuất nguyên trạng 100% văn bản sách ảnh (Cột O):** Toàn bộ 125 nhân đinh trên file Excel và các bản xuất ra đều giữ nguyên trạng từng câu chữ, bài khấn chữ Hán - Việt cổ, chức sắc và di huấn của tiền nhân từ bản dịch gia phả của ông Bạch Hưng Thủng.
+4. **Chuẩn hóa & kiểm toán đầy đủ 77 trang sách gia phả:** Toàn bộ **476 nhân đinh**, **98 ngày kỵ giỗ** qua **10 thế hệ** (cập nhật 2026) đều giữ nguyên trạng nội dung tiểu sử, bài khấn chữ Hán - Việt cổ, chức sắc và di huấn của tiền nhân từ bản dịch gia phả của ông Bạch Hưng Thủng.
 5. **Chuẩn hóa cây phả hệ (Cha $\rightarrow$ Con $\rightarrow$ Cháu):** Bảng nhân đinh được sắp xếp theo đúng thứ tự duyệt cây gia hệ, ID_CHA luôn nhỏ hơn STT của con cháu, đảm bảo liên kết tuyệt đối chính xác và tương thích hoàn toàn khi chạy cập nhật tự động.
 
 ---
@@ -100,18 +100,28 @@ Hệ thống đã được nâng cấp lên Web Python (FastAPI) chạy trực t
 1. **Truy cập & Tra cứu công khai:**
    - Mở địa chỉ: **https://gia-pha-ho-bach.onrender.com/** (chờ ~20–40 giây nếu server gói miễn phí Render vừa thức dậy).
    - Có 2 chế độ xem ngay trên tab Quản lý Nhân đinh: **📋 Dạng Bảng** và **🌳 Dạng Cây** (lọc theo Can, tìm kiếm không dấu, mở/thu gọn từng nhánh).
-   - Bấm **🌳 Xem Cây Phả Hệ** để xem giao diện cây đồ họa, cây dọc điện thoại (hiển thị đủ họ tên), lịch kỵ giỗ 12 tháng Âm lịch và thống kê 9 thế hệ.
-2. **Đăng nhập Google để mở khóa Thêm / Sửa / Xóa:**
+   - Bấm **🌳 Xem Cây Phả Hệ** để xem giao diện cây đồ họa, cây dọc điện thoại (hiển thị đủ họ tên), lịch kỵ giỗ 12 tháng Âm lịch (có **nhắc ngày giỗ Âm–Dương sắp tới**), **bản đồ phần mộ**, **tra cứu xưng hô họ hàng** và **xuất file GEDCOM (.ged)**.
+2. **Đăng nhập Google & Phân quyền chi tiết (Admin / Theo Can / Theo Node):**
    - Bấm nút **Đăng nhập bằng Google** ở góc trên bên phải.
    - Tài khoản Gmail đăng nhập bắt buộc phải nằm trong sheet **`nguoi_dung`** (trạng thái `Hoạt động`). Nếu chưa có trong danh sách, hệ thống chỉ cho phép xem.
+   - **Phân quyền linh hoạt theo cột `Vai trò` trong sheet `nguoi_dung`:**
+     + **`Admin`** (hoặc `Toàn quyền`): Toàn quyền thêm, sửa, xóa trên toàn bộ dòng họ và xem Nhật ký thay đổi.
+     + **`Editor Can 1`** (hoặc `Can 1, Can 2`): Chỉ được phép thêm, sửa, xóa các nhân đinh thuộc Can được cấp.
+     + **`Editor Node 14`** (hoặc `#14`, `STT 14`, `C1-D6-01`, có thể liệt kê nhiều node cách nhau bởi dấu phẩy): Được toàn quyền thêm, sửa, xóa trên **chính Node đó và toàn bộ nhánh con cháu bên dưới**; mọi thao tác trên nhánh khác, đời trên hoặc gốc cây đều bị khóa tự động trên cả giao diện lẫn API máy chủ.
+     + **`Viewer`** (hoặc để trống): Chỉ xem dữ liệu, không có quyền chỉnh sửa.
 3. **Thao tác nhanh & Các trường thông tin mới:**
-   - **➕ Thêm Nhanh Con (trên bảng và trực tiếp trên cây):** Bấm nút **➕ Con** tại node Cha/Mẹ để tự động gắn `ID_CHA`, kế thừa *Can*, tăng *Đời + 1*, điền đúng *Cha/Mẹ* theo giới tính và hỗ trợ **💾 Lưu & Thêm tiếp** liên tục.
+   - **➕ Thêm Nhanh Con (trên bảng và trực tiếp trên cây):** Bấm nút **➕ Con** tại node Cha/Mẹ (trong phạm vi quyền của mình) để tự động gắn `ID_CHA`, kế thừa *Can*, tăng *Đời + 1*, điền đúng *Cha/Mẹ* theo giới tính và hỗ trợ **💾 Lưu & Thêm tiếp** liên tục.
    - **Sắp xếp anh chị em (`Thứ tự con`):** Nhập `1, 2, 3...` để sắp xếp đúng thứ tự anh chị em trên cây.
    - **Nhiều Phối ngẫu & Node Nữ:** Ngăn cách nhiều vợ/chồng bằng dấu `;`. Hệ thống hiển thị đủ tên trên cây, tự động hiện nhãn `Chồng:` cho node Nữ, suy luận đúng *Thân phụ (Cha)* của con từ chồng của node Nữ, và cho phép chọn Bà 1 / Bà 2 khi thêm nhanh con.
    - **Tách biệt Ngày mất & Ngày giỗ:** `Năm mất / Thọ`, `Ngày mất cụ thể (DL/ÂL)`, và `Ngày giỗ Âm lịch` được tách riêng biệt rõ ràng.
-   - **Thông tin liên hệ hiện đại:** `Số điện thoại`, `Link Facebook`, `Nơi ở hiện tại`, `Nghề nghiệp / Học vấn`.
-   - **Chọn Thân phụ theo cây:** Ô chọn Cha/Mẹ sắp xếp theo cây phả hệ và hỗ trợ tìm kiếm tiếng Việt không dấu để tự động gắn đúng `ID_CHA`.
-4. **Xuất bản & Đồng bộ tự động sang GitHub Pages (`https://trinhbh.github.io/gia-pha-ho-bach/`):**
+   - **Thông tin liên hệ & Hình ảnh:** Hỗ trợ `Số điện thoại`, `Link Facebook`, `Nơi ở hiện tại`, `Nghề nghiệp / Học vấn`, `Link ảnh chân dung (Photo URL)` và `Tọa độ mộ phần`.
+   - **Chọn Thân phụ theo cây:** Ô chọn Cha/Mẹ sắp xếp theo cây phả hệ và hỗ trợ tìm kiếm tiếng Việt không dấu để tự động gắn đúng `ID_CHA` (được giới hạn đúng phạm vi nhánh khi tài khoản bị phân quyền).
+4. **Thống kê, Kiểm tra dữ liệu & Bảo vệ dữ liệu gốc:**
+   - **📊 Thống kê Tổng quan & Theo từng Đời:** Hiển thị tổng số con cháu (Nam & Nữ), nhân đinh Nam, con cháu Nữ, số lượng theo từng Can, số ngày kỵ giỗ, và **bảng thống kê chi tiết theo từng Đời** (phân tách Nam / Nữ / từng Can cho từng thế hệ từ Đời 1 đến Đời 10).
+   - **🩺 Kiểm tra sức khỏe dữ liệu (Health Check):** Tự động rà soát các lỗi tiềm ẩn như trùng STT, thiếu liên kết Cha, hoặc bất thường năm sinh/mất.
+   - **📜 Nhật ký thay đổi (Audit Log):** Ghi nhận lịch sử thêm/sửa/xóa nhân đinh vào sheet `lich_su` để dễ dàng tra soát.
+   - **🛡️ Bảo vệ dữ liệu đã kiểm toán:** Chức năng *"Đồng bộ từ Tiểu sử"* đã được **ẩn và vô hiệu hóa** nhằm tránh ghi đè sai lệch dữ liệu gốc đã đối chiếu từ 77 trang sách gia phả.
+5. **Xuất bản & Đồng bộ tự động sang GitHub Pages (`https://trinhbh.github.io/gia-pha-ho-bach/`):**
    - GitHub Actions tự động kéo `index.html` mới nhất từ Render sang GitHub Pages lúc **08:00 sáng hàng ngày**, hoặc có thể bấm **Run workflow** trong tab **Actions** trên GitHub để đồng bộ ngay lập tức.
-   - Tại tab **🌐 Xuất Bản Lên Internet**, có tùy chọn **Ẩn thông tin riêng tư (SĐT, Link Facebook, Nơi ở)** trước khi tải về file `index.html`.
+   - Tại tab **🌐 Xuất Bản Lên Internet**, có tùy chọn **Ẩn thông tin riêng tư (SĐT, Link Facebook, Nơi ở)** trước khi tải về file `index.html`, và hỗ trợ xuất file chuẩn **GEDCOM (.ged)**.
 
