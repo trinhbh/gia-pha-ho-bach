@@ -17453,12 +17453,13 @@
       if (!_tombMapInstance) {
         const defaultCenter = graves.length ? [graves[0].gps.lat, graves[0].gps.lng] : [18.625, 105.635];
         _tombMapInstance = L.map("tombMap").setView(defaultCenter, graves.length ? 15 : 13);
-        const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(_tombMapInstance);
-        const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "© Esri" });
-        L.control.layers({ "Bản đồ đường": osm, "Vệ tinh": sat }).addTo(_tombMapInstance);
-      } else {
-        setTimeout(() => _tombMapInstance.invalidateSize(), 120);
+        const road = L.tileLayer("https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", { maxZoom: 20, attribution: "© Google Maps" }).addTo(_tombMapInstance);
+        const sat = L.tileLayer("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", { maxZoom: 20, attribution: "© Google Satellite" });
+        const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+        L.control.layers({ "Bản đồ đường": road, "Vệ tinh": sat, "OpenStreetMap": osm }).addTo(_tombMapInstance);
       }
+      setTimeout(() => _tombMapInstance && _tombMapInstance.invalidateSize(), 120);
+      setTimeout(() => _tombMapInstance && _tombMapInstance.invalidateSize(), 450);
 
       sidebar.innerHTML = "";
       if (graves.length === 0) {
