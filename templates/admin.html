@@ -192,6 +192,8 @@
         .form-group { display: flex; flex-direction: column; gap: 4px; }
         .form-group label { font-size: 0.82rem; font-weight: 600; color: #374151; }
         .form-group.full { grid-column: 1 / -1; }
+        .field-hint { font-size: 0.75rem; color: #64748b; line-height: 1.4; margin-top: 2px; }
+        .field-hint code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; color: #334155; font-size: 0.73rem; }
         .modal-footer {
             display: flex;
             justify-content: flex-end;
@@ -666,10 +668,12 @@
                     <div class="form-group">
                         <label>Họ và Tên *</label>
                         <input type="text" id="f_ho_ten" required placeholder="VD: Bạch Hưng An">
+                        <small class="field-hint">Ghi đầy đủ họ tên chính thức. VD: <code>Bạch Hưng An</code>, <code>Bạch Thị Hoa</code></small>
                     </div>
                     <div class="form-group">
                         <label>Tên Húy / Biệt danh</label>
                         <input type="text" id="f_huy" placeholder="Nếu có">
+                        <small class="field-hint">Tên tự, tên húy hoặc tên gọi ở nhà (nếu có). VD: <code>Tự Minh Đức</code>, <code>Cố Hòe</code></small>
                     </div>
                     <div class="form-group">
                         <label>Giới tính</label>
@@ -677,6 +681,7 @@
                             <option value="Nam">Nam</option>
                             <option value="Nữ">Nữ</option>
                         </select>
+                        <small class="field-hint">Nếu chọn <code>Nữ</code> và có con, hệ thống tự ghép tên chồng làm Cha</small>
                     </div>
                     <div class="form-group">
                         <label>Can / Chi * <span id="canAutoTag" style="display:none; font-size:0.75rem; color:var(--primary); font-weight:normal;">(theo Thân phụ)</span></label>
@@ -688,18 +693,22 @@
                             <option value="Can 3">Can 3</option>
                             <option value="Can 4">Can 4</option>
                         </select>
+                        <small class="field-hint">Tự kế thừa theo Cha/Mẹ khi dùng nút <b>➕ Con</b></small>
                     </div>
                     <div class="form-group">
                         <label>Đời * <span id="doiAutoTag" style="display:none; font-size:0.75rem; color:var(--primary); font-weight:normal;">(theo Thân phụ)</span></label>
                         <input type="text" id="f_doi" value="Đời 8" required placeholder="VD: Đời 8">
+                        <small class="field-hint">Ghi theo mẫu <code>Đời X</code>. VD: <code>Khởi phát</code>, <code>Đời 7</code>, <code>Đời 8</code></small>
                     </div>
                     <div class="form-group">
                         <label>Mã định danh <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự động)</span></label>
                         <input type="text" id="f_ma" readonly placeholder="Tự động tạo khi lưu" style="background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                        <small class="field-hint">Hệ thống tự cấp theo cấu trúc <code>Can-Đời-STT</code>. VD: <code>C2-D8-05</code></small>
                     </div>
                     <div class="form-group">
-                        <label>Thứ tự con (1 = Con cả, để trống giữ nguyên)</label>
+                        <label>Thứ tự con</label>
                         <input type="number" id="f_thu_tu" min="1" placeholder="VD: 1, 2, 3..." style="padding:8px 11px; border:1px solid #d1d5db; border-radius:6px; font-size:0.9rem;">
+                        <small class="field-hint">Nhập <code>1</code> = Con cả, <code>2</code> = Con thứ... để xếp trái → phải trên cây (để trống nếu giữ nguyên)</small>
                     </div>
                 </div>
 
@@ -717,20 +726,24 @@
                                 <button type="button" class="btn btn-light btn-sm" title="Đặt về Gốc / Không chọn Cha" onclick="selectFather(0)">✖ Gốc</button>
                             </div>
                             <div id="fatherSelectedHint" style="font-size:0.78rem; color:var(--primary); margin-top:4px; font-weight:600;"></div>
+                            <small class="field-hint">Gõ không dấu để phân biệt các cụ trùng tên (VD: <code>bach hung nay</code> hoặc <code>14</code>). Nút <b>✖ Gốc</b> chỉ dùng cho Tổ khởi phát (<code>ID_CHA = 0</code>).</small>
                             <div id="fatherDropdown" class="father-dropdown"></div>
                         </div>
                     </div>
                     <div class="form-group">
                         <label>Tên Cha (tự điền hoặc nhập tay)</label>
-                        <input type="text" id="f_cha">
+                        <input type="text" id="f_cha" placeholder="VD: Bạch Hưng Tạo">
+                        <small class="field-hint">Nếu là con của node Nữ, điền tên Chồng của bà (VD: <code>Nguyễn Văn A</code>)</small>
                     </div>
                     <div class="form-group">
                         <label>Thân mẫu (Mẹ)</label>
-                        <input type="text" id="f_me">
+                        <input type="text" id="f_me" placeholder="VD: Phạm Thị Hàng Nhất">
+                        <small class="field-hint">Nếu Cha có nhiều vợ, chọn hoặc ghi đúng tên người Mẹ sinh ra</small>
                     </div>
                     <div class="form-group full">
                         <label>Phối ngẫu (Vợ / Chồng)</label>
-                        <input type="text" id="f_phoi_ngau" placeholder="VD: Nguyễn Thị A (sinh 1995, quê...)">
+                        <input type="text" id="f_phoi_ngau" placeholder="VD: Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (mất 01/05/1990 DL, giỗ 08/04 ÂL)">
+                        <small class="field-hint">Nếu có <b>nhiều vợ/chồng</b>, ngăn cách bằng dấu chấm phẩy <code>;</code>. Nếu ghi ngày mất &amp; giỗ của phối ngẫu, dùng mẫu <code>mất DD/MM/YYYY DL, giỗ DD/MM ÂL</code> để lịch giỗ quét chính xác. VD: <code>Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (mất 01/05/1990 DL, giỗ 08/04 ÂL)</code></small>
                     </div>
                 </div>
 
@@ -739,22 +752,27 @@
                     <div class="form-group">
                         <label>Năm sinh</label>
                         <input type="text" id="f_nam_sinh" placeholder="VD: 1990 (Canh Ngọ)">
+                        <small class="field-hint">Ghi năm Dương lịch, có thể kèm Can Chi. VD: <code>1990 (Canh Ngọ)</code> hoặc <code>1730 (Canh Tuất)</code></small>
                     </div>
                     <div class="form-group">
                         <label>Năm mất / Thọ</label>
-                        <input type="text" id="f_nam_mat" placeholder="VD: 1998 - Thọ 75 (để trống nếu còn sống)">
+                        <input type="text" id="f_nam_mat" placeholder="VD: 2016 (Bính Thân) - Thọ 63">
+                        <small class="field-hint"><b>Để trống nếu còn sống.</b> Nếu đã mất ghi năm &amp; thọ. VD: <code>2016 (Bính Thân) - Thọ 63</code></small>
                     </div>
                     <div class="form-group">
                         <label>Ngày mất cụ thể (Dương/Âm)</label>
-                        <input type="text" id="f_ngay_mat" placeholder="VD: 15/05/1998 DL">
+                        <input type="text" id="f_ngay_mat" placeholder="VD: 06/01/2016 ÂL (13/02/2016 DL)">
+                        <small class="field-hint">Ghi ngày mất thực tế (khác ngày giỗ nếu có). VD: <code>06/01/2016 ÂL (13/02/2016 DL)</code></small>
                     </div>
                     <div class="form-group">
                         <label>Ngày giỗ Âm lịch</label>
-                        <input type="text" id="f_ngay_gio" placeholder="VD: 14/04 ÂL">
+                        <input type="text" id="f_ngay_gio" placeholder="VD: 05/01 ÂL">
+                        <small class="field-hint">Ghi riêng ngày giỗ hàng năm để đưa vào Lịch Kỵ Giỗ. VD: <code>05/01 ÂL</code>, <code>14/04 ÂL</code></small>
                     </div>
                     <div class="form-group full">
                         <label>Mộ phần / Nơi an táng</label>
-                        <input type="text" id="f_mo_phan">
+                        <input type="text" id="f_mo_phan" placeholder="VD: Xứ Cồn Xanh, Làng Phú Điền, Hưng Phú">
+                        <small class="field-hint">Ghi tên xứ đồng, nghĩa trang hoặc địa chỉ an táng. VD: <code>Xứ Cồn Xanh, Hưng Phú</code></small>
                     </div>
                     <div class="form-group full">
                         <label>Tọa độ GPS mộ phần (Lat, Long)</label>
@@ -763,6 +781,7 @@
                             <button type="button" class="btn btn-light btn-sm" onclick="captureTombGps()" title="Lấy tọa độ GPS hiện tại từ thiết bị">📍 Lấy GPS hiện tại</button>
                             <button type="button" class="btn btn-light btn-sm" onclick="openTombMaps('f_mo_phan_gps')" title="Mở Google Maps kiểm tra vị trí">🗺️ Xem Maps</button>
                         </div>
+                        <small class="field-hint">Định dạng <code>Vĩ độ, Kinh độ</code> (VD: <code>18.651234, 105.612345</code>). Có thể đứng tại mộ bấm <b>📍 Lấy GPS hiện tại</b></small>
                     </div>
                 </div>
 
@@ -771,28 +790,34 @@
                     <div class="form-group">
                         <label>Số điện thoại</label>
                         <input type="text" id="f_sdt" placeholder="VD: 0912345678">
+                        <small class="field-hint">Tự động ẩn khi xuất bản nếu tích chọn <i>Ẩn thông tin riêng tư</i>. VD: <code>0912345678</code></small>
                     </div>
                     <div class="form-group">
                         <label>Link Facebook</label>
-                        <input type="text" id="f_facebook" placeholder="https://facebook.com/...">
+                        <input type="text" id="f_facebook" placeholder="VD: https://facebook.com/bach.hung.an">
+                        <small class="field-hint">Dán đường dẫn trang cá nhân (nếu có)</small>
                     </div>
                     <div class="form-group">
                         <label>Nơi ở hiện tại</label>
                         <input type="text" id="f_dia_chi" placeholder="VD: TP. Vinh, Nghệ An">
+                        <small class="field-hint">Ghi tỉnh/thành phố ở cuối để hệ thống thống kê địa bàn chuẩn xác. VD: <code>Quận 7, TP. Hồ Chí Minh</code></small>
                     </div>
                     <div class="form-group">
                         <label>Nghề nghiệp / Học vấn</label>
-                        <input type="text" id="f_nghe_nghiep" placeholder="VD: Kỹ sư CNTT">
+                        <input type="text" id="f_nghe_nghiep" placeholder="VD: Kỹ sư CNTT, Thạc sĩ">
+                        <small class="field-hint">VD: <code>Giáo viên</code>, <code>Kỹ sư Xây dựng</code>, <code>Bác sĩ</code></small>
                     </div>
                     <div class="form-group full">
                         <label>Link ảnh chân dung / Bia mộ (URL ảnh hoặc Google Drive)</label>
-                        <input type="text" id="f_anh_url" placeholder="https://...">
+                        <input type="text" id="f_anh_url" placeholder="VD: https://drive.google.com/file/d/...">
+                        <small class="field-hint">Dán link ảnh trực tiếp hoặc link chia sẻ Google Drive (chế độ <i>Bất kỳ ai có đường liên kết</i>)</small>
                     </div>
                 </div>
 
                 <div class="form-section-title">5. Công trạng / Tiểu sử / Ghi chú</div>
                 <div class="form-group full">
                     <textarea id="f_ghi_chu" rows="4" placeholder="Nhập tiểu sử, công trạng, lời dặn hoặc văn bản gốc..."></textarea>
+                    <small class="field-hint">Ghi lại tiểu sử, chức sắc, thành tích học tập/công tác hoặc di huấn tiền nhân (giữ nguyên văn bản gốc nếu có)</small>
                 </div>
 
                 <div class="modal-footer">
