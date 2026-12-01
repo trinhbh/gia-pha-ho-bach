@@ -374,6 +374,123 @@
       margin-top: 4px;
     }
 
+    .stat-sub {
+      font-size: 0.78rem;
+      color: #64748b;
+      margin-top: 6px;
+      font-weight: 500;
+    }
+
+    .stats-filter-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 18px;
+      align-items: end;
+    }
+
+    .stats-filter-item label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .stats-filter-item select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.88rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .stats-scope-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.86rem;
+      margin-bottom: 18px;
+    }
+
+    .stats-section {
+      margin-top: 26px;
+    }
+
+    .stats-section-title {
+      color: var(--primary);
+      font-size: 1.06rem;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stats-two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+      margin-top: 22px;
+    }
+
+    .stats-sub-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .branch-action-btn {
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .branch-action-btn:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
     /* Calendar Grid */
     .calendar-grid {
       display: grid;
@@ -1850,45 +1967,95 @@
     <div id="tab-stats" class="tab-content">
       <div class="card">
         <div class="card-header">
-          <h2>📊 Thống Kê Tổng Quan Dòng Tộc</h2>
+          <h2>📊 Phân Tích &amp; Thống Kê Đa Chiều Dòng Tộc</h2>
         </div>
 
-        <div class="stats-grid">
+        <div class="stats-filter-bar">
+          <div class="stats-filter-item">
+            <label for="statsCanFilter">Theo Can / Chi</label>
+            <select id="statsCanFilter" onchange="onStatsFilterChange('can')">
+              <option value="ALL">Toàn dòng họ</option>
+              <option value="PRE">Tiền đại / Chi khác</option>
+              <option value="Can 1">Can 1 (Tổ Cư)</option>
+              <option value="Can 2">Can 2 (Tổ Khâu)</option>
+              <option value="Can 3">Can 3 (Tổ Diên)</option>
+              <option value="Can 4">Can 4 (Tổ Kế)</option>
+            </select>
+          </div>
+          <div class="stats-filter-item">
+            <label for="statsBranchFilter">Theo Nhánh (Cụ tổ nhánh)</label>
+            <select id="statsBranchFilter" onchange="onStatsFilterChange('branch')">
+              <option value="ALL">Tất cả các nhánh</option>
+            </select>
+          </div>
+          <div class="stats-filter-item">
+            <label for="statsDoiFilter">Theo Đời / Thế hệ</label>
+            <select id="statsDoiFilter" onchange="onStatsFilterChange('doi')">
+              <option value="ALL">Tất cả các đời</option>
+            </select>
+          </div>
+          <div class="stats-filter-item">
+            <label for="statsStatusFilter">Tình trạng</label>
+            <select id="statsStatusFilter" onchange="onStatsFilterChange('status')">
+              <option value="ALL">Tất cả (Sống &amp; Đã khuất)</option>
+              <option value="ALIVE">Hiện còn sống</option>
+              <option value="DECEASED">Đã khuất</option>
+            </select>
+          </div>
+          <div class="stats-filter-item" style="display:flex; gap:8px;">
+            <button type="button" class="branch-action-btn" style="padding:9px 12px; width:100%;" onclick="resetStatsFilters()">↺ Đặt lại bộ lọc</button>
+          </div>
+        </div>
+
+        <div id="statsScopeSummary" class="stats-scope-banner"></div>
+
+        <div class="stats-grid" id="statsKpiGrid">
           <div class="stat-card">
-            <div class="stat-num">476</div>
+            <div class="stat-num" id="statTotalCount">0</div>
             <div class="stat-label">Tổng số Con cháu (Nam &amp; Nữ)</div>
+            <div class="stat-sub" id="statTotalSub"></div>
+          </div>
+          <div class="stat-card" style="border-left-color: #0f766e;">
+            <div class="stat-num" id="statDinhCount" style="color: #0f766e;">0</div>
+            <div class="stat-label">Đinh họ Bạch (Nam mang họ Bạch)</div>
+            <div class="stat-sub" id="statDinhSub"></div>
           </div>
           <div class="stat-card" style="border-left-color: #1d4ed8;">
-            <div class="stat-num" id="statMaleCount">0</div>
-            <div class="stat-label">Nhân đinh (Giới tính Nam)</div>
+            <div class="stat-num" id="statMaleCount" style="color: #1d4ed8;">0</div>
+            <div class="stat-label">Tổng Giới tính Nam</div>
+            <div class="stat-sub" id="statMaleSub"></div>
           </div>
           <div class="stat-card" style="border-left-color: #db2777;">
-            <div class="stat-num" id="statFemaleCount">0</div>
+            <div class="stat-num" id="statFemaleCount" style="color: #db2777;">0</div>
             <div class="stat-label">Con cháu (Giới tính Nữ)</div>
+            <div class="stat-sub" id="statFemaleSub"></div>
           </div>
-          <div class="stat-card" style="border-left-color: #2b6cb0;">
-            <div class="stat-num">33</div>
-            <div class="stat-label">Nhân đinh Can 1 (Tổ Cư)</div>
+          <div class="stat-card" style="border-left-color: #15803d;">
+            <div class="stat-num" id="statAliveCount" style="color: #15803d;">0</div>
+            <div class="stat-label">Hiện còn sống</div>
+            <div class="stat-sub" id="statAliveSub"></div>
           </div>
-          <div class="stat-card" style="border-left-color: #276749;">
-            <div class="stat-num">73</div>
-            <div class="stat-label">Nhân đinh Can 2 (Tổ Khâu)</div>
-          </div>
-          <div class="stat-card" style="border-left-color: #9b2c2c;">
-            <div class="stat-num">15</div>
-            <div class="stat-label">Nhân đinh Can 3 &amp; Can 4</div>
+          <div class="stat-card" style="border-left-color: #64748b;">
+            <div class="stat-num" id="statDeceasedCount" style="color: #475569;">0</div>
+            <div class="stat-label">Đã khuất &amp; Thọ trung bình</div>
+            <div class="stat-sub" id="statDeceasedSub"></div>
           </div>
           <div class="stat-card" style="border-left-color: var(--secondary);">
-            <div class="stat-num">86</div>
+            <div class="stat-num" id="statDeathDaysCount">0</div>
             <div class="stat-label">Ngày Kỵ giỗ trong năm</div>
+            <div class="stat-sub" id="statDeathDaysSub"></div>
           </div>
           <div class="stat-card" style="border-left-color: #d4af37;">
-            <div class="stat-num">9</div>
-            <div class="stat-label">Thế hệ kế tiếp (1730 - 2026)</div>
+            <div class="stat-num" id="statGenCount">0</div>
+            <div class="stat-label">Thế hệ / Độ sâu nhánh</div>
+            <div class="stat-sub" id="statGenSub"></div>
           </div>
         </div>
 
-        <div id="generationStatsWrap" style="margin-top: 24px;"></div>
+        <div id="canStatsWrap" class="stats-section"></div>
+        <div id="branchStatsWrap" class="stats-section"></div>
+        <div id="generationStatsWrap" class="stats-section"></div>
+        <div id="qualityStatsWrap" class="stats-two-col"></div>
       </div>
     </div>
   </main>
@@ -16303,109 +16470,604 @@
         });
       }
 
-      const c1 = people.filter(p => p.can === "Can 1").length;
-      const c2 = people.filter(p => p.can === "Can 2").length;
-      const c34 = people.filter(p => p.can === "Can 3" || p.can === "Can 4").length;
-      const femaleCount = people.filter(p => (p.gioi_tinh || "").trim().toLowerCase() === "nữ").length;
-      const maleCount = people.length - femaleCount;
-
-      const statNums = document.querySelectorAll("#tab-stats .stat-card .stat-num");
-      if (statNums.length >= 8) {
-        statNums[0].textContent = people.length;
-        statNums[1].textContent = maleCount;
-        statNums[2].textContent = femaleCount;
-        statNums[3].textContent = c1;
-        statNums[4].textContent = c2;
-        statNums[5].textContent = c34;
-        statNums[6].textContent = deathDays.length;
-        statNums[7].textContent = String(genCount);
-      }
-      renderGenerationStats();
+      initStatsDashboard(genCount);
     }
 
-    function renderGenerationStats() {
-      const wrap = document.getElementById("generationStatsWrap");
-      if (!wrap) return;
-
-      const groups = new Map();
-      const doiOrder = (d) => {
+    const _statsHelpers = {
+      doiOrder(d) {
         const s = String(d || "").trim().toLowerCase();
         if (s.includes("khởi")) return 0;
         const m = s.match(/(\d+)/);
         return m ? parseInt(m[1], 10) : 999;
-      };
+      },
+      isFemale(p) {
+        return (p.gioi_tinh || "").trim().toLowerCase() === "nữ";
+      },
+      isBachDinh(p) {
+        if (this.isFemale(p)) return false;
+        const ten = (p.ten || "").trim().toLowerCase();
+        return /^(bạch|bach)(\s|$)/.test(ten);
+      },
+      isDeceased(p) {
+        return Boolean((p.nam_mat || "").trim() || (p.ngay_mat || "").trim() || (p.ngay_gio || "").trim());
+      },
+      extractAge(p) {
+        const nm = String(p.nam_mat || "");
+        const thoMatch = nm.match(/thọ\s*(\d{1,3})/i);
+        if (thoMatch) {
+          const age = parseInt(thoMatch[1], 10);
+          if (age > 0 && age <= 120) return age;
+        }
+        const by = String(p.nam_sinh || "").match(/(1[6-9]\d{2}|20\d{2})/);
+        const dy = nm.match(/(1[6-9]\d{2}|20\d{2})/);
+        if (by && dy) {
+          const age = parseInt(dy[1], 10) - parseInt(by[1], 10);
+          if (age > 0 && age <= 120) return age;
+        }
+        return null;
+      },
+      pct(part, total) {
+        if (!total) return "0%";
+        return ((part * 100) / total).toFixed(1).replace(/\.0$/, "") + "%";
+      },
+      canBucket(canVal) {
+        const c = (canVal || "").trim();
+        if (c === "Can 1" || c === "Can 2" || c === "Can 3" || c === "Can 4") return c;
+        return "PRE";
+      }
+    };
 
+    let _statsChildrenMap = null;
+    let _statsPeopleByStt = null;
+    let _statsSubtreeSizeCache = new Map();
+
+    function ensureStatsGraph() {
+      if (_statsChildrenMap && _statsPeopleByStt) return;
+      _statsChildrenMap = new Map();
+      _statsPeopleByStt = new Map();
+      _statsSubtreeSizeCache = new Map();
       people.forEach(p => {
+        _statsPeopleByStt.set(p.stt, p);
+        const pid = Number(p.id_cha) || 0;
+        if (!_statsChildrenMap.has(pid)) _statsChildrenMap.set(pid, []);
+        _statsChildrenMap.get(pid).push(p);
+      });
+    }
+
+    function getSubtreeSttSet(rootStt) {
+      ensureStatsGraph();
+      const result = new Set();
+      const queue = [Number(rootStt)];
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        if (result.has(cur) || !_statsPeopleByStt.has(cur)) continue;
+        result.add(cur);
+        const kids = _statsChildrenMap.get(cur) || [];
+        kids.forEach(k => queue.push(k.stt));
+      }
+      return result;
+    }
+
+    function getSubtreeSize(rootStt) {
+      const key = Number(rootStt);
+      if (_statsSubtreeSizeCache.has(key)) return _statsSubtreeSizeCache.get(key);
+      const sz = getSubtreeSttSet(key).size;
+      _statsSubtreeSizeCache.set(key, sz);
+      return sz;
+    }
+
+    function initStatsDashboard(genCount) {
+      ensureStatsGraph();
+      const doiSel = document.getElementById("statsDoiFilter");
+      if (doiSel) {
+        const prev = doiSel.value || "ALL";
+        const dois = Array.from(new Set(people.map(p => (p.doi || "").trim()).filter(Boolean)))
+          .sort((a, b) => _statsHelpers.doiOrder(a) - _statsHelpers.doiOrder(b));
+        doiSel.innerHTML = `<option value="ALL">Tất cả các đời</option>` +
+          dois.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
+        if (prev !== "ALL" && dois.includes(prev)) doiSel.value = prev;
+      }
+      populateStatsBranchOptions();
+      renderAllStats(genCount);
+    }
+
+    function populateStatsBranchOptions() {
+      ensureStatsGraph();
+      const branchSel = document.getElementById("statsBranchFilter");
+      const canSel = document.getElementById("statsCanFilter");
+      if (!branchSel) return;
+      const selectedCan = canSel ? canSel.value : "ALL";
+      const prevBranch = branchSel.value || "ALL";
+
+      const candidates = people.filter(p => {
+        const ord = _statsHelpers.doiOrder(p.doi);
+        if (ord > 5) return false;
+        if (selectedCan !== "ALL" && _statsHelpers.canBucket(p.can) !== selectedCan) return false;
+        return getSubtreeSize(p.stt) >= 3;
+      }).sort((a, b) => _statsHelpers.doiOrder(a.doi) - _statsHelpers.doiOrder(b.doi) || a.stt - b.stt);
+
+      if (prevBranch !== "ALL" && _statsPeopleByStt.has(Number(prevBranch)) && !candidates.some(c => String(c.stt) === prevBranch)) {
+        candidates.unshift(_statsPeopleByStt.get(Number(prevBranch)));
+      }
+
+      branchSel.innerHTML = `<option value="ALL">Tất cả các nhánh</option>` +
+        candidates.map(p => {
+          const sz = getSubtreeSize(p.stt);
+          const tag = `${p.can || "Tiền đại"} · ${p.doi || ""}`;
+          return `<option value="${p.stt}">[${escapeHtml(tag)}] ${escapeHtml(p.ten)} (${sz} người)</option>`;
+        }).join("");
+
+      if (prevBranch !== "ALL" && candidates.some(c => String(c.stt) === prevBranch)) {
+        branchSel.value = prevBranch;
+      } else {
+        branchSel.value = "ALL";
+      }
+    }
+
+    function onStatsFilterChange(source) {
+      if (source === "can") {
+        const branchSel = document.getElementById("statsBranchFilter");
+        if (branchSel) branchSel.value = "ALL";
+        populateStatsBranchOptions();
+      }
+      renderAllStats();
+    }
+
+    function drillDownBranch(stt) {
+      const branchSel = document.getElementById("statsBranchFilter");
+      const canSel = document.getElementById("statsCanFilter");
+      if (canSel) canSel.value = "ALL";
+      populateStatsBranchOptions();
+      if (branchSel) {
+        if (!Array.from(branchSel.options).some(o => o.value === String(stt)) && _statsPeopleByStt.has(Number(stt))) {
+          const p = _statsPeopleByStt.get(Number(stt));
+          const opt = document.createElement("option");
+          opt.value = String(p.stt);
+          opt.textContent = `[${p.can || "Tiền đại"} · ${p.doi || ""}] ${p.ten} (${getSubtreeSize(p.stt)} người)`;
+          branchSel.appendChild(opt);
+        }
+        branchSel.value = String(stt);
+      }
+      renderAllStats();
+      const grid = document.getElementById("statsKpiGrid");
+      if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function selectStatsCan(canKey) {
+      const canSel = document.getElementById("statsCanFilter");
+      const branchSel = document.getElementById("statsBranchFilter");
+      if (canSel) canSel.value = canKey;
+      if (branchSel) branchSel.value = "ALL";
+      populateStatsBranchOptions();
+      renderAllStats();
+    }
+
+    function resetStatsFilters() {
+      const canSel = document.getElementById("statsCanFilter");
+      const branchSel = document.getElementById("statsBranchFilter");
+      const doiSel = document.getElementById("statsDoiFilter");
+      const statusSel = document.getElementById("statsStatusFilter");
+      if (canSel) canSel.value = "ALL";
+      if (doiSel) doiSel.value = "ALL";
+      if (statusSel) statusSel.value = "ALL";
+      if (branchSel) branchSel.value = "ALL";
+      populateStatsBranchOptions();
+      renderAllStats();
+    }
+
+    function renderAllStats(defaultGenCount) {
+      ensureStatsGraph();
+      const canFilter = document.getElementById("statsCanFilter")?.value || "ALL";
+      const branchFilter = document.getElementById("statsBranchFilter")?.value || "ALL";
+      const doiFilter = document.getElementById("statsDoiFilter")?.value || "ALL";
+      const statusFilter = document.getElementById("statsStatusFilter")?.value || "ALL";
+
+      const branchSet = branchFilter !== "ALL" ? getSubtreeSttSet(Number(branchFilter)) : null;
+
+      const filtered = people.filter(p => {
+        if (canFilter !== "ALL" && _statsHelpers.canBucket(p.can) !== canFilter) return false;
+        if (branchSet && !branchSet.has(p.stt)) return false;
+        if (doiFilter !== "ALL" && (p.doi || "").trim() !== doiFilter) return false;
+        if (statusFilter === "ALIVE" && _statsHelpers.isDeceased(p)) return false;
+        if (statusFilter === "DECEASED" && !_statsHelpers.isDeceased(p)) return false;
+        return true;
+      });
+
+      const totalAll = people.length;
+      const total = filtered.length;
+      const femaleCount = filtered.filter(p => _statsHelpers.isFemale(p)).length;
+      const maleCount = total - femaleCount;
+      const dinhCount = filtered.filter(p => _statsHelpers.isBachDinh(p)).length;
+      const nonBachMale = Math.max(0, maleCount - dinhCount);
+      const deceasedList = filtered.filter(p => _statsHelpers.isDeceased(p));
+      const deceasedCount = deceasedList.length;
+      const aliveCount = total - deceasedCount;
+      const ages = deceasedList.map(p => _statsHelpers.extractAge(p)).filter(a => a !== null);
+      const avgAge = ages.length ? (ages.reduce((s, a) => s + a, 0) / ages.length).toFixed(1) : null;
+
+      const filteredGio = filtered.filter(p => (p.ngay_gio || "").trim()).length;
+      const doiNums = filtered.map(p => _statsHelpers.doiOrder(p.doi)).filter(n => n < 999);
+      const minDoi = doiNums.length ? Math.min(...doiNums) : 0;
+      const maxDoi = doiNums.length ? Math.max(...doiNums) : (defaultGenCount || 0);
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt("statTotalCount", total);
+      setTxt("statTotalSub", total === totalAll ? "100% toàn dòng họ" : `Chiếm ${_statsHelpers.pct(total, totalAll)} toàn tộc (${total}/${totalAll})`);
+
+      setTxt("statDinhCount", dinhCount);
+      setTxt("statDinhSub", `Chiếm ${_statsHelpers.pct(dinhCount, total)} tổng số · ${_statsHelpers.pct(dinhCount, maleCount)} trong Nam giới`);
+
+      setTxt("statMaleCount", maleCount);
+      setTxt("statMaleSub", `${_statsHelpers.pct(maleCount, total)} tổng số · ${nonBachMale > 0 ? `${nonBachMale} cháu trai ngoại tộc` : "100% mang họ Bạch"}`);
+
+      setTxt("statFemaleCount", femaleCount);
+      setTxt("statFemaleSub", `Chiếm ${_statsHelpers.pct(femaleCount, total)} tổng số (Tỷ số Nam/Nữ: ${femaleCount ? (maleCount / femaleCount).toFixed(2) : "—"})`);
+
+      setTxt("statAliveCount", aliveCount);
+      setTxt("statAliveSub", `Chiếm ${_statsHelpers.pct(aliveCount, total)} tổng số`);
+
+      setTxt("statDeceasedCount", deceasedCount);
+      setTxt("statDeceasedSub", avgAge ? `Thọ TB: ${avgAge} tuổi (${ages.length} cụ có dữ liệu)` : `Chiếm ${_statsHelpers.pct(deceasedCount, total)} tổng số`);
+
+      const isAllScope = canFilter === "ALL" && branchFilter === "ALL" && doiFilter === "ALL" && statusFilter === "ALL";
+      setTxt("statDeathDaysCount", isAllScope ? deathDays.length : filteredGio);
+      setTxt("statDeathDaysSub", isAllScope ? "Tổng hợp cả Bảng Kỵ Giỗ & Phối ngẫu" : "Số nhân đinh có ngày giỗ riêng trong phạm vi lọc");
+
+      setTxt("statGenCount", maxDoi > 0 ? `Đời ${maxDoi}` : (total ? "Khởi phát" : "0"));
+      setTxt("statGenSub", doiNums.length ? (minDoi === 0 ? `Từ Khởi phát đến Đời ${maxDoi}` : `Từ Đời ${minDoi} đến Đời ${maxDoi}`) : "—");
+
+      const scopeBanner = document.getElementById("statsScopeSummary");
+      if (scopeBanner) {
+        const parts = [];
+        if (canFilter !== "ALL") parts.push(`Can: <strong>${escapeHtml(canFilter === "PRE" ? "Tiền đại / Chi khác" : canFilter)}</strong>`);
+        if (branchFilter !== "ALL" && _statsPeopleByStt.has(Number(branchFilter))) {
+          const bp = _statsPeopleByStt.get(Number(branchFilter));
+          parts.push(`Nhánh: <strong>${escapeHtml(bp.ten)} (#${bp.stt})</strong>`);
+        }
+        if (doiFilter !== "ALL") parts.push(`Đời: <strong>${escapeHtml(doiFilter)}</strong>`);
+        if (statusFilter === "ALIVE") parts.push(`Tình trạng: <strong>Hiện còn sống</strong>`);
+        if (statusFilter === "DECEASED") parts.push(`Tình trạng: <strong>Đã khuất</strong>`);
+        scopeBanner.innerHTML = parts.length
+          ? `<span>🔎 Đang phân tích phạm vi: ${parts.join(" · ")}</span><span>Tìm thấy <strong>${total}</strong> nhân đinh (<strong>${dinhCount}</strong> Đinh họ Bạch)</span>`
+          : `<span>📌 Đang xem <strong>Toàn bộ dòng họ</strong> (${totalAll} con cháu · <strong>${dinhCount}</strong> Đinh họ Bạch)</span><span>Chọn bộ lọc phía trên hoặc bấm vào một Can/Nhánh để phân tích sâu</span>`;
+      }
+
+      renderCanStats(filtered);
+      renderBranchStats(filtered, branchFilter, canFilter);
+      renderGenerationStats(filtered);
+      renderQualityAndLocationStats(filtered);
+    }
+
+    function renderCanStats(filtered) {
+      const wrap = document.getElementById("canStatsWrap");
+      if (!wrap) return;
+
+      const buckets = [
+        { key: "PRE", label: "Tiền đại / Chi khác", color: "#64748b" },
+        { key: "Can 1", label: "Can 1 (Tổ Bạch Hưng Cư)", color: "#2563eb" },
+        { key: "Can 2", label: "Can 2 (Tổ Bạch Hưng Khâu)", color: "#15803d" },
+        { key: "Can 3", label: "Can 3 (Tổ Bạch Hưng Diên)", color: "#b45309" },
+        { key: "Can 4", label: "Can 4 (Tổ Bạch Hưng Kế)", color: "#991b1b" }
+      ];
+
+      const totalAll = filtered.length || 1;
+      const rows = buckets.map(b => {
+        const list = filtered.filter(p => _statsHelpers.canBucket(p.can) === b.key);
+        const female = list.filter(p => _statsHelpers.isFemale(p)).length;
+        const male = list.length - female;
+        const dinh = list.filter(p => _statsHelpers.isBachDinh(p)).length;
+        const deceased = list.filter(p => _statsHelpers.isDeceased(p)).length;
+        const alive = list.length - deceased;
+        const doiNums = list.map(p => _statsHelpers.doiOrder(p.doi)).filter(n => n < 999);
+        const maxDoi = doiNums.length ? Math.max(...doiNums) : null;
+        return { ...b, total: list.length, dinh, male, female, alive, deceased, maxDoi };
+      });
+
+      wrap.innerHTML = `
+        <h3 class="stats-section-title">
+          <span>🏛️ Phân Tích &amp; Đối Chiếu Theo Từng Can / Chi</span>
+          <span style="font-size:0.8rem; font-weight:500; color:var(--text-muted);">Bấm tên Can để lọc nhanh</span>
+        </h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Can / Chi</th>
+                <th style="text-align:center;">Tổng số</th>
+                <th style="min-width:130px;">Tỷ trọng</th>
+                <th style="text-align:center;">Đinh họ Bạch</th>
+                <th style="text-align:center;">Nam</th>
+                <th style="text-align:center;">Nữ</th>
+                <th style="text-align:center;">Còn sống</th>
+                <th style="text-align:center;">Đã khuất</th>
+                <th style="text-align:center;">Đời sâu nhất</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => {
+                const pctVal = ((r.total * 100) / totalAll).toFixed(1).replace(/\.0$/, "");
+                return `
+                  <tr>
+                    <td>
+                      <button type="button" class="branch-action-btn" style="border-left:3px solid ${r.color};" onclick="selectStatsCan('${r.key}')">${escapeHtml(r.label)}</button>
+                    </td>
+                    <td style="text-align:center; font-weight:700;">${r.total}</td>
+                    <td>
+                      <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--text-muted);">
+                        <span>${pctVal}%</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill" style="width:${pctVal}%; background:${r.color};"></div></div>
+                    </td>
+                    <td style="text-align:center; font-weight:700; color:#0f766e;">${r.dinh}</td>
+                    <td style="text-align:center; color:#1d4ed8; font-weight:600;">${r.male}</td>
+                    <td style="text-align:center; color:#db2777; font-weight:600;">${r.female}</td>
+                    <td style="text-align:center; color:#15803d; font-weight:600;">${r.alive}</td>
+                    <td style="text-align:center; color:#64748b;">${r.deceased}</td>
+                    <td style="text-align:center;">${r.maxDoi !== null ? `Đời ${r.maxDoi}` : "—"}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderBranchStats(filtered, branchFilter, canFilter) {
+      const wrap = document.getElementById("branchStatsWrap");
+      if (!wrap) return;
+      ensureStatsGraph();
+
+      const filteredSet = new Set(filtered.map(p => p.stt));
+      let branchRoots = [];
+      let titleText = "🌿 Phân Tích Theo Nhánh Chính";
+
+      if (branchFilter !== "ALL" && _statsPeopleByStt.has(Number(branchFilter))) {
+        const root = _statsPeopleByStt.get(Number(branchFilter));
+        branchRoots = _statsChildrenMap.get(root.stt) || [];
+        titleText = `🌿 Các Nhánh Con Trực Tiếp Của ${escapeHtml(root.ten)} (${escapeHtml(root.doi || "")})`;
+      } else if (canFilter !== "ALL") {
+        const inCan = people.filter(p => _statsHelpers.canBucket(p.can) === canFilter);
+        const minOrd = inCan.length ? Math.min(...inCan.map(p => _statsHelpers.doiOrder(p.doi))) : 0;
+        const targetOrd = minOrd <= 2 ? 3 : minOrd;
+        branchRoots = inCan.filter(p => _statsHelpers.doiOrder(p.doi) === targetOrd);
+        if (branchRoots.length <= 1 && inCan.length) {
+          branchRoots = inCan.filter(p => _statsHelpers.doiOrder(p.doi) === targetOrd + 1);
+        }
+        titleText = `🌿 Phân Tích Các Nhánh Thuộc ${escapeHtml(canFilter === "PRE" ? "Tiền đại / Chi khác" : canFilter)}`;
+      } else {
+        branchRoots = people.filter(p => _statsHelpers.doiOrder(p.doi) === 3);
+      }
+
+      const branchRows = branchRoots.map(root => {
+        const sub = getSubtreeSttSet(root.stt);
+        const members = Array.from(sub).map(id => _statsPeopleByStt.get(id)).filter(p => p && filteredSet.has(p.stt));
+        const female = members.filter(p => _statsHelpers.isFemale(p)).length;
+        const male = members.length - female;
+        const dinh = members.filter(p => _statsHelpers.isBachDinh(p)).length;
+        const alive = members.filter(p => !_statsHelpers.isDeceased(p)).length;
+        const doiNums = members.map(p => _statsHelpers.doiOrder(p.doi)).filter(n => n < 999);
+        const maxDoi = doiNums.length ? Math.max(...doiNums) : null;
+        return { root, total: members.length, dinh, male, female, alive, maxDoi };
+      }).filter(r => r.total > 0).sort((a, b) => b.total - a.total || a.root.stt - b.root.stt);
+
+      const maxBranchSize = branchRows.length ? Math.max(...branchRows.map(r => r.total), 1) : 1;
+
+      wrap.innerHTML = `
+        <h3 class="stats-section-title">
+          <span>${titleText}</span>
+          <span style="font-size:0.8rem; font-weight:500; color:var(--text-muted);">${branchRows.length} nhánh</span>
+        </h3>
+        ${branchRows.length === 0 ? `<p style="color:var(--text-muted); font-size:0.9rem;">Không có nhánh con cấp dưới nào trong phạm vi đang lọc.</p>` : `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tổ nhánh</th>
+                <th>Can / Đời</th>
+                <th style="text-align:center;">Quy mô nhánh</th>
+                <th style="text-align:center;">Đinh họ Bạch</th>
+                <th style="text-align:center;">Nam / Nữ</th>
+                <th style="text-align:center;">Còn sống</th>
+                <th style="text-align:center;">Đời sâu nhất</th>
+                <th style="text-align:right;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${branchRows.map(r => {
+                const wPct = Math.round((r.total * 100) / maxBranchSize);
+                return `
+                  <tr>
+                    <td>
+                      <strong style="color:var(--primary);">${escapeHtml(r.root.ten)}</strong>
+                      <div style="font-size:0.76rem; color:var(--text-muted);">#${r.root.stt}${r.root.ma ? ` · ${escapeHtml(r.root.ma)}` : ""}</div>
+                    </td>
+                    <td><span style="font-size:0.82rem;">${escapeHtml(r.root.can || "Tiền đại")} · ${escapeHtml(r.root.doi || "")}</span></td>
+                    <td style="text-align:center; min-width:110px;">
+                      <strong>${r.total}</strong>
+                      <div class="bar-track"><div class="bar-fill" style="width:${wPct}%; background:var(--primary);"></div></div>
+                    </td>
+                    <td style="text-align:center; font-weight:700; color:#0f766e;">${r.dinh}</td>
+                    <td style="text-align:center;"><span style="color:#1d4ed8; font-weight:600;">${r.male}</span> / <span style="color:#db2777; font-weight:600;">${r.female}</span></td>
+                    <td style="text-align:center; color:#15803d; font-weight:600;">${r.alive}</td>
+                    <td style="text-align:center;">${r.maxDoi !== null ? `Đời ${r.maxDoi}` : "—"}</td>
+                    <td style="text-align:right; white-space:nowrap;">
+                      <button type="button" class="branch-action-btn" onclick="drillDownBranch(${r.root.stt})">🔍 Phân tích</button>
+                      <button type="button" class="branch-action-btn" onclick="openModal(${r.root.stt})">👤 Hồ sơ</button>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`}
+      `;
+    }
+
+    function renderGenerationStats(filtered) {
+      const wrap = document.getElementById("generationStatsWrap");
+      if (!wrap) return;
+      const list = Array.isArray(filtered) ? filtered : people;
+
+      const groups = new Map();
+      list.forEach(p => {
         const key = (p.doi || "Chưa rõ").trim() || "Chưa rõ";
         if (!groups.has(key)) {
-          groups.set(key, { doi: key, total: 0, male: 0, female: 0, pre: 0, c1: 0, c2: 0, c34: 0 });
+          groups.set(key, { doi: key, total: 0, dinh: 0, male: 0, female: 0, alive: 0, pre: 0, c1: 0, c2: 0, c3: 0, c4: 0 });
         }
         const g = groups.get(key);
         g.total++;
-        const isF = (p.gioi_tinh || "").trim().toLowerCase() === "nữ";
-        if (isF) g.female++;
+        if (_statsHelpers.isFemale(p)) g.female++;
         else g.male++;
+        if (_statsHelpers.isBachDinh(p)) g.dinh++;
+        if (!_statsHelpers.isDeceased(p)) g.alive++;
 
-        if (p.can === "Can 1") g.c1++;
-        else if (p.can === "Can 2") g.c2++;
-        else if (p.can === "Can 3" || p.can === "Can 4") g.c34++;
+        const cb = _statsHelpers.canBucket(p.can);
+        if (cb === "Can 1") g.c1++;
+        else if (cb === "Can 2") g.c2++;
+        else if (cb === "Can 3") g.c3++;
+        else if (cb === "Can 4") g.c4++;
         else g.pre++;
       });
 
-      const rows = Array.from(groups.values()).sort((a, b) => doiOrder(a.doi) - doiOrder(b.doi));
+      const rows = Array.from(groups.values()).sort((a, b) => _statsHelpers.doiOrder(a.doi) - _statsHelpers.doiOrder(b.doi));
+      const maxTotal = rows.length ? Math.max(...rows.map(r => r.total), 1) : 1;
       const sum = rows.reduce((acc, r) => ({
         total: acc.total + r.total,
+        dinh: acc.dinh + r.dinh,
         male: acc.male + r.male,
         female: acc.female + r.female,
+        alive: acc.alive + r.alive,
         pre: acc.pre + r.pre,
         c1: acc.c1 + r.c1,
         c2: acc.c2 + r.c2,
-        c34: acc.c34 + r.c34,
-      }), { total: 0, male: 0, female: 0, pre: 0, c1: 0, c2: 0, c34: 0 });
+        c3: acc.c3 + r.c3,
+        c4: acc.c4 + r.c4,
+      }), { total: 0, dinh: 0, male: 0, female: 0, alive: 0, pre: 0, c1: 0, c2: 0, c3: 0, c4: 0 });
 
       wrap.innerHTML = `
-        <h3 style="color:var(--primary); font-size:1.08rem; margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:6px;">
-          📈 Thống Kê Chi Tiết Theo Từng Đời
+        <h3 class="stats-section-title">
+          <span>📈 Ma Trận Thống Kê Chi Tiết Theo Từng Đời</span>
+          <span style="font-size:0.8rem; font-weight:500; color:var(--text-muted);">Tách riêng Can 1–4 &amp; Đinh họ Bạch</span>
         </h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Thế hệ / Đời</th>
-                <th style="text-align:center;">Tổng số</th>
+                <th style="text-align:center; min-width:110px;">Tổng số</th>
+                <th style="text-align:center;">Đinh họ Bạch</th>
                 <th style="text-align:center;">Nam</th>
                 <th style="text-align:center;">Nữ</th>
-                <th style="text-align:center;">Tiền đại / Chi khác</th>
+                <th style="text-align:center;">Còn sống</th>
+                <th style="text-align:center;">Tiền đại</th>
                 <th style="text-align:center;">Can 1</th>
                 <th style="text-align:center;">Can 2</th>
-                <th style="text-align:center;">Can 3 &amp; 4</th>
+                <th style="text-align:center;">Can 3</th>
+                <th style="text-align:center;">Can 4</th>
               </tr>
             </thead>
             <tbody>
-              ${rows.map(r => `
-                <tr>
-                  <td style="font-weight:700; color:var(--primary);">${escapeHtml(r.doi)}</td>
-                  <td style="text-align:center; font-weight:700;">${r.total}</td>
-                  <td style="text-align:center; color:#1d4ed8; font-weight:600;">${r.male}</td>
-                  <td style="text-align:center; color:#db2777; font-weight:600;">${r.female}</td>
-                  <td style="text-align:center; color:var(--text-muted);">${r.pre || "—"}</td>
-                  <td style="text-align:center;">${r.c1 || "—"}</td>
-                  <td style="text-align:center;">${r.c2 || "—"}</td>
-                  <td style="text-align:center;">${r.c34 || "—"}</td>
-                </tr>
-              `).join("")}
+              ${rows.map(r => {
+                const wPct = Math.round((r.total * 100) / maxTotal);
+                return `
+                  <tr>
+                    <td style="font-weight:700; color:var(--primary);">${escapeHtml(r.doi)}</td>
+                    <td style="text-align:center; font-weight:700;">
+                      ${r.total}
+                      <div class="bar-track"><div class="bar-fill" style="width:${wPct}%; background:var(--secondary);"></div></div>
+                    </td>
+                    <td style="text-align:center; color:#0f766e; font-weight:700;">${r.dinh}</td>
+                    <td style="text-align:center; color:#1d4ed8; font-weight:600;">${r.male}</td>
+                    <td style="text-align:center; color:#db2777; font-weight:600;">${r.female}</td>
+                    <td style="text-align:center; color:#15803d; font-weight:600;">${r.alive}</td>
+                    <td style="text-align:center; color:var(--text-muted);">${r.pre || "—"}</td>
+                    <td style="text-align:center;">${r.c1 || "—"}</td>
+                    <td style="text-align:center;">${r.c2 || "—"}</td>
+                    <td style="text-align:center;">${r.c3 || "—"}</td>
+                    <td style="text-align:center;">${r.c4 || "—"}</td>
+                  </tr>
+                `;
+              }).join("")}
               <tr style="background:#f1f5f9; font-weight:700;">
                 <td>Tổng cộng</td>
                 <td style="text-align:center; color:var(--primary);">${sum.total}</td>
+                <td style="text-align:center; color:#0f766e;">${sum.dinh}</td>
                 <td style="text-align:center; color:#1d4ed8;">${sum.male}</td>
                 <td style="text-align:center; color:#db2777;">${sum.female}</td>
+                <td style="text-align:center; color:#15803d;">${sum.alive}</td>
                 <td style="text-align:center;">${sum.pre}</td>
                 <td style="text-align:center;">${sum.c1}</td>
                 <td style="text-align:center;">${sum.c2}</td>
-                <td style="text-align:center;">${sum.c34}</td>
+                <td style="text-align:center;">${sum.c3}</td>
+                <td style="text-align:center;">${sum.c4}</td>
               </tr>
             </tbody>
           </table>
+        </div>
+      `;
+    }
+
+    function renderQualityAndLocationStats(filtered) {
+      const wrap = document.getElementById("qualityStatsWrap");
+      if (!wrap) return;
+      const total = filtered.length || 1;
+
+      const withBirth = filtered.filter(p => (p.nam_sinh || "").trim()).length;
+      const withGio = filtered.filter(p => (p.ngay_gio || "").trim()).length;
+      const withTomb = filtered.filter(p => (p.mo_phan || "").trim() || (p.mo_phan_gps || "").trim()).length;
+      const withPhone = filtered.filter(p => (p.sdt || "").trim()).length;
+      const deceasedTotal = filtered.filter(p => _statsHelpers.isDeceased(p)).length || 1;
+
+      const locCounts = new Map();
+      filtered.forEach(p => {
+        const raw = (p.dia_chi || "").trim();
+        if (!raw) return;
+        const parts = raw.split(/[-,]/).map(s => s.trim()).filter(Boolean);
+        const key = parts.length ? parts[parts.length - 1] : raw;
+        locCounts.set(key, (locCounts.get(key) || 0) + 1);
+      });
+      const topLocs = Array.from(locCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const maxLoc = topLocs.length ? topLocs[0][1] : 1;
+
+      const metrics = [
+        { label: "Có thông tin Năm sinh", count: withBirth, denom: filtered.length, color: "#2563eb" },
+        { label: "Có Ngày giỗ ÂL (trên tổng đã khuất)", count: withGio, denom: deceasedTotal, color: "#b45309" },
+        { label: "Có thông tin Mộ phần (trên tổng đã khuất)", count: withTomb, denom: deceasedTotal, color: "#15803d" },
+        { label: "Có Số điện thoại liên hệ", count: withPhone, denom: filtered.length, color: "#0f766e" }
+      ];
+
+      wrap.innerHTML = `
+        <div class="stats-sub-card">
+          <h3 style="color:var(--primary); font-size:1rem; margin-bottom:12px;">📋 Độ Hoàn Thiện Hồ Sơ Dữ Liệu</h3>
+          ${metrics.map(m => {
+            const p = m.denom ? Math.min(100, Math.round((m.count * 100) / m.denom)) : 0;
+            return `
+              <div style="margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:3px;">
+                  <span>${m.label}</span>
+                  <strong>${m.count}/${m.denom} (${p}%)</strong>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${p}%; background:${m.color};"></div></div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+        <div class="stats-sub-card">
+          <h3 style="color:var(--primary); font-size:1rem; margin-bottom:12px;">📍 Phân Bố Địa Bàn Cư Trú (Nơi ở hiện tại)</h3>
+          ${topLocs.length === 0 ? `<p style="color:var(--text-muted); font-size:0.86rem;">Chưa có dữ liệu địa bàn cư trú (hoặc đã bật chế độ ẩn thông tin riêng tư).</p>` :
+          topLocs.map(([loc, cnt]) => {
+            const w = Math.round((cnt * 100) / maxLoc);
+            return `
+              <div style="margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:3px;">
+                  <span>${escapeHtml(loc)}</span>
+                  <strong>${cnt} người (${_statsHelpers.pct(cnt, total)})</strong>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${w}%; background:#7c3aed;"></div></div>
+              </div>
+            `;
+          }).join("")}
         </div>
       `;
     }
