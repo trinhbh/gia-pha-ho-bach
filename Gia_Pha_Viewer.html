@@ -7926,11 +7926,11 @@
         return;
       }
 
-      tbody.innerHTML = list.map(r => `
+      tbody.innerHTML = list.map((r, idx) => `
         <tr>
-          <td>
-            <strong>#${escapeHtml(String(r.stt))}</strong>
-            ${r.ma ? `<div style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(r.ma)}</div>` : ""}
+          <td style="text-align:center;">
+            <strong>${idx + 1}</strong>
+            ${r.ma ? `<div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(r.ma)}</div>` : ""}
           </td>
           <td>
             <strong style="color:var(--primary);">${escapeHtml(r.ten)}</strong>
