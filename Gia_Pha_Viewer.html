@@ -7023,6 +7023,21 @@
       isDeceased(p) {
         return Boolean((p.nam_mat || "").trim() || (p.ngay_mat || "").trim() || (p.ngay_gio || "").trim());
       },
+      countSpouseDeathsAndGio(list) {
+        let spDeceased = 0;
+        let spGio = 0;
+        const decRe = /(?:^|[\s,(.;:])(giỗ|mất|thọ\s*\d+|hưởng\s+(?:thọ|dương)|tạ\s+thế|từ\s+trần)(?=$|[\s,).;:0-9])|\b(1[7-9]\d{2}|20\d{2})\s*[-–]\s*(1[7-9]\d{2}|20\d{2})\b/i;
+        const gioRe = /(?:^|[\s,(.;:])giỗ(?=$|[\s,).;:0-9])/i;
+        (list || []).forEach(p => {
+          const pn = (p.phoi_ngau || "").trim();
+          if (!pn) return;
+          pn.split(";").map(s => s.trim()).filter(Boolean).forEach(seg => {
+            if (decRe.test(seg)) spDeceased++;
+            if (gioRe.test(seg)) spGio++;
+          });
+        });
+        return { spDeceased, spGio };
+      },
       extractAge(p) {
         const nm = String(p.nam_mat || "");
         const thoMatch = nm.match(/thọ\s*(\d{1,3})/i);
@@ -7214,10 +7229,13 @@
       const deceasedList = filtered.filter(p => _statsHelpers.isDeceased(p));
       const deceasedCount = deceasedList.length;
       const aliveCount = total - deceasedCount;
+      const { spDeceased, spGio } = _statsHelpers.countSpouseDeathsAndGio(filtered);
+      const totalDeceasedWithSpouse = deceasedCount + spDeceased;
       const ages = deceasedList.map(p => _statsHelpers.extractAge(p)).filter(a => a !== null);
       const avgAge = ages.length ? (ages.reduce((s, a) => s + a, 0) / ages.length).toFixed(1) : null;
 
       const filteredGio = filtered.filter(p => (p.ngay_gio || "").trim()).length;
+      const totalGioWithSpouse = filteredGio + spGio;
       const doiNums = filtered.map(p => _statsHelpers.doiOrder(p.doi)).filter(n => n < 999);
       const minDoi = doiNums.length ? Math.min(...doiNums) : 0;
       const maxDoi = doiNums.length ? Math.max(...doiNums) : (defaultGenCount || 0);
@@ -7238,12 +7256,12 @@
       setTxt("statAliveCount", aliveCount);
       setTxt("statAliveSub", `Chiếm ${_statsHelpers.pct(aliveCount, total)} tổng số`);
 
-      setTxt("statDeceasedCount", deceasedCount);
-      setTxt("statDeceasedSub", avgAge ? `Thọ TB: ${avgAge} tuổi (${ages.length} cụ có dữ liệu)` : `Chiếm ${_statsHelpers.pct(deceasedCount, total)} tổng số`);
+      setTxt("statDeceasedCount", totalDeceasedWithSpouse);
+      setTxt("statDeceasedSub", `${deceasedCount} nhân đinh + ${spDeceased} phối ngẫu${avgAge ? ` · Thọ TB: ${avgAge} tuổi` : ""}`);
 
       const isAllScope = canFilter === "ALL" && branchFilter === "ALL" && doiFilter === "ALL" && statusFilter === "ALL";
-      setTxt("statDeathDaysCount", isAllScope ? deathDays.length : filteredGio);
-      setTxt("statDeathDaysSub", isAllScope ? "Tổng hợp cả Bảng Kỵ Giỗ & Phối ngẫu" : "Số nhân đinh có ngày giỗ riêng trong phạm vi lọc");
+      setTxt("statDeathDaysCount", isAllScope ? deathDays.length : totalGioWithSpouse);
+      setTxt("statDeathDaysSub", isAllScope ? "Tổng hợp cả Bảng Kỵ Giỗ & Phối ngẫu" : `${filteredGio} nhân đinh + ${spGio} phối ngẫu trong phạm vi lọc`);
 
       setTxt("statGenCount", maxDoi > 0 ? `Đời ${maxDoi}` : (total ? "Khởi phát" : "0"));
       setTxt("statGenSub", doiNums.length ? (minDoi === 0 ? `Từ Khởi phát đến Đời ${maxDoi}` : `Từ Đời ${minDoi} đến Đời ${maxDoi}`) : "—");
