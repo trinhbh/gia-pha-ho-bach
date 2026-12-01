@@ -16954,6 +16954,12 @@
         branchRoots = people.filter(p => _statsHelpers.doiOrder(p.doi) === 3);
       }
 
+      const sortMode = window._statsBranchSortMode || "order";
+      const orderVal = (p) => {
+        const n = parseInt(String(p.thu_tu || "").trim(), 10);
+        return isNaN(n) || n <= 0 ? 999999 : n;
+      };
+
       const branchRows = branchRoots.map(root => {
         const sub = getSubtreeSttSet(root.stt);
         const members = Array.from(sub).map(id => _statsPeopleByStt.get(id)).filter(p => p && filteredSet.has(p.stt));
@@ -16964,14 +16970,23 @@
         const doiNums = members.map(p => _statsHelpers.doiOrder(p.doi)).filter(n => n < 999);
         const maxDoi = doiNums.length ? Math.max(...doiNums) : null;
         return { root, total: members.length, dinh, male, female, alive, maxDoi };
-      }).filter(r => r.total > 0).sort((a, b) => b.total - a.total || a.root.stt - b.root.stt);
+      }).filter(r => r.total > 0).sort((a, b) => {
+        if (sortMode === "size") return b.total - a.total || a.root.stt - b.root.stt;
+        return orderVal(a.root) - orderVal(b.root) || a.root.stt - b.root.stt;
+      });
 
       const maxBranchSize = branchRows.length ? Math.max(...branchRows.map(r => r.total), 1) : 1;
 
       wrap.innerHTML = `
         <h3 class="stats-section-title">
           <span>${titleText}</span>
-          <span style="font-size:0.8rem; font-weight:500; color:var(--text-muted);">${branchRows.length} nhánh</span>
+          <span style="display:flex; align-items:center; gap:8px; font-size:0.8rem; font-weight:500; color:var(--text-muted);">
+            <span>${branchRows.length} nhánh</span>
+            <select onchange="window._statsBranchSortMode=this.value; renderAllStats();" style="padding:3px 8px; border:1px solid var(--border); border-radius:6px; font-size:0.78rem; background:#fff; color:var(--text);">
+              <option value="order" ${sortMode === "order" ? "selected" : ""}>Thứ tự gia phả (Anh cả → Em)</option>
+              <option value="size" ${sortMode === "size" ? "selected" : ""}>Quy mô nhánh (Đông → Ít)</option>
+            </select>
+          </span>
         </h3>
         ${branchRows.length === 0 ? `<p style="color:var(--text-muted); font-size:0.9rem;">Không có nhánh con cấp dưới nào trong phạm vi đang lọc.</p>` : `
         <div class="table-wrap">
