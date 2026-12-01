@@ -6251,6 +6251,10 @@
 
     // MODAL
     function openModal(p) {
+      if (typeof p === "number" || typeof p === "string") {
+        p = people.find(x => String(x.stt) === String(p));
+      }
+      if (!p) return;
       const body = document.getElementById("modalBody");
       const fbUrl = safeUrl(p.facebook);
       const photoUrl = (() => {
