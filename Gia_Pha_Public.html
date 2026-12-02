@@ -603,6 +603,11 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
     }
 
+    .modal-content.modal-content-wide {
+      max-width: 920px;
+      width: 95%;
+    }
+
     .modal-close {
       position: sticky;
       top: 0;
@@ -1453,14 +1458,24 @@
       }
 
       /* Modal Bottom-Sheet trên mobile */
-      .modal-content {
+      .modal {
+        padding: 0;
+        align-items: flex-end;
+      }
+
+      .modal-content,
+      .modal-content.modal-content-wide {
         width: 100%;
         max-width: 100%;
         border-radius: 18px 18px 0 0;
         position: fixed;
+        left: 0;
+        right: 0;
         bottom: 0;
-        max-height: 85vh;
-        padding: 16px 16px 18px 16px;
+        top: auto;
+        max-height: 88dvh;
+        padding: 16px 14px 18px 14px;
+        margin: 0;
       }
 
       .modal-footer-sticky {
@@ -2101,7 +2116,7 @@
 
   <!-- MODAL DANH SÁCH CHI TIẾT THỐNG KÊ -->
   <div id="statsDetailModal" class="modal" style="z-index: 1050;" onclick="closeStatsDetailModal(event)">
-    <div class="modal-content" style="max-width: 920px; width: 95%;" onclick="event.stopPropagation()">
+    <div class="modal-content modal-content-wide" onclick="event.stopPropagation()">
       <button class="modal-close" onclick="closeStatsDetailModal()" title="Đóng">&times;</button>
       <div style="border-bottom: 2px solid var(--primary-light); padding-bottom: 10px; margin-bottom: 12px;">
         <h3 id="statsDetailTitle" style="color: var(--primary); margin: 0; font-size: 1.12rem;">Danh sách chi tiết</h3>
@@ -17377,7 +17392,13 @@
       if (searchEl) searchEl.value = "";
       renderStatsDetailRows();
       const modal = document.getElementById("statsDetailModal");
-      if (modal) modal.classList.add("active");
+      if (modal) {
+        modal.classList.add("active");
+        const mc = modal.querySelector(".modal-content");
+        if (mc) mc.scrollTop = 0;
+        const tw = modal.querySelector(".table-wrap");
+        if (tw) tw.scrollTop = 0;
+      }
     }
 
     function renderStatsDetailRows() {
