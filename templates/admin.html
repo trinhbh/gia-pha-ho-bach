@@ -2266,7 +2266,7 @@
         }
 
         function isFullAdmin() {
-            return Boolean(currentUser && currentUser.can_edit &&
+            return Boolean(currentUser &&
                 (!currentUser.allowed_cans || currentUser.allowed_cans.length === 0) &&
                 (!currentUser.allowed_nodes || currentUser.allowed_nodes.length === 0));
         }
