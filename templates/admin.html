@@ -556,7 +556,14 @@
                 <h3 style="color: var(--primary); margin-bottom: 10px;">1. Xem & Tra cứu thông tin (Không cần đăng nhập)</h3>
                 <ul class="guide-list">
                     <li><strong>Hai chế độ xem linh hoạt:</strong> Tại tab <strong>👥 Quản Lý Nhân Đinh</strong>, có thể chuyển nhanh giữa <strong>📋 Dạng Bảng</strong> (tìm kiếm theo tên, húy, SĐT, địa chỉ, năm sinh, ngày giỗ; lọc theo Can & Đời) và <strong>🌳 Dạng Cây</strong> (xem trực quan theo từng nhánh Can 1–4 hoặc Toàn Tộc, tìm nhanh & tự động mở nhánh tới kết quả).</li>
-                    <li><strong>Xem sơ đồ cây đồ họa & tiện ích mở rộng:</strong> Bấm nút <strong>🌳 Xem Cây Phả Hệ</strong> ở góc trên bên phải để mở trang tra cứu đầy đủ (cây đồ họa kéo-zoom trên máy tính, cây dọc tối ưu đầy đủ họ tên trên điện thoại, Lịch Kỵ Giỗ 12 tháng Âm lịch có <strong>nhắc ngày giỗ Âm–Dương sắp tới</strong>, <strong>bản đồ phần mộ</strong>, <strong>tra cứu xưng hô họ hàng</strong>, và <strong>Thống kê tổng quan + chi tiết theo từng Đời</strong> từ Đời 1 đến Đời 10).</li>
+                    <li><strong>Xem sơ đồ cây đồ họa & tiện ích mở rộng:</strong> Bấm nút <strong>🌳 Xem Cây Phả Hệ</strong> ở góc trên bên phải để mở trang tra cứu đầy đủ:
+                        <ul style="margin-top: 4px; padding-left: 18px;">
+                            <li>Cây đồ họa kéo-zoom trên máy tính và cây dọc tối ưu đầy đủ họ tên trên điện thoại.</li>
+                            <li><strong>Lịch Kỵ Giỗ 12 tháng Âm lịch:</strong> Có <strong>nhắc ngày giỗ Âm–Dương sắp tới</strong>; bấm vào từng ngày giỗ để <strong>mở cửa sổ xem chi tiết</strong> (ngày mất, tuổi thọ, mộ phần, ghi chú phụng tự — hỗ trợ cả tiền nhân cổ chỉ có trong <code>Bảng Kỵ Giỗ</code>).</li>
+                            <li><strong>Thống Kê Dòng Tộc toàn diện:</strong> Tính gộp đầy đủ cả <strong>Con cháu &amp; Vợ/Chồng trực tiếp</strong> từ nhánh phối ngẫu (Tổng quy mô, Nam/Nữ, Còn sống/Đã khuất, Thọ TB, lọc theo Can/Nhánh/Đời/Tình trạng và bấm <strong>Xem DS ↗</strong> để xem chi tiết từng thành viên).</li>
+                            <li><strong>Bản đồ phần mộ</strong> và <strong>Tra cứu xưng hô họ hàng</strong>.</li>
+                        </ul>
+                    </li>
                     <li><strong>Lưu ý khi mở lần đầu:</strong> Nếu hệ thống chạy trên gói miễn phí Render đang nghỉ, lần truy cập đầu tiên có thể chờ khoảng 20–40 giây để máy chủ khởi động lại.</li>
                 </ul>
             </div>
@@ -636,11 +643,18 @@
             </div>
 
             <div class="card">
-                <h3 style="color: var(--primary); margin-bottom: 10px;">4. Quản lý Nhiều Phối ngẫu (Vợ/Chồng) & Lịch Kỵ Giỗ</h3>
+                <h3 style="color: var(--primary); margin-bottom: 10px;">4. Quản lý Phối ngẫu (Nhánh PN) & Lịch Kỵ Giỗ Tổng Hợp</h3>
                 <ul class="guide-list">
-                    <li><strong>Nhiều Phối ngẫu (2–3 vợ/chồng):</strong> Ngăn cách từng người bằng <strong>dấu chấm phẩy <code>;</code></strong>, ví dụ: <code>Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (giỗ 15/08 ÂL)</code>. Hệ thống tự hiển thị đủ trên cây, quét đủ ngày giỗ của từng bà và tự hiện danh sách chọn <em>Bà 1 / Bà 2</em> khi bấm <strong>➕ Con</strong>.</li>
+                    <li><strong>Quản lý Nhánh Phối Ngẫu (<code>nhanh_phoi_ngau</code>):</strong> Bấm nút <strong>🌿 Nhánh PN</strong> ở từng nhân đinh để thêm/sửa chi tiết vợ/chồng (năm sinh, năm mất/thọ, ngày giỗ ÂL, mộ phần, tọa độ GPS, ghi chú) và thành viên nhánh ngoại. Các thông tin này được tự động đồng bộ sang cây phả hệ, Lịch Kỵ Giỗ và Thống kê dòng tộc.</li>
+                    <li><strong>Nhiều Phối ngẫu (2–3 vợ/chồng):</strong> Nếu nhập trực tiếp ở ô Phối ngẫu, ngăn cách từng người bằng <strong>dấu chấm phẩy <code>;</code></strong>, ví dụ: <code>Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (giỗ 15/08 ÂL)</code>. Hệ thống tự hiện danh sách chọn <em>Bà 1 / Bà 2</em> khi bấm <strong>➕ Con</strong>.</li>
                     <li><strong>Lưu ý đồng bộ Phối ngẫu:</strong> Khi sửa ô <em>Phối ngẫu</em> của Cha/Mẹ, hệ thống không tự ghi đè sang cột Mẹ/Cha của các con đã nhập trước đó (để bảo vệ dữ liệu gia đình có nhiều bà).</li>
-                    <li><strong>Lịch Kỵ Giỗ:</strong> Tab <strong>📅 Quản Lý Lịch Kỵ Giỗ</strong> quản lý trực tiếp sheet <code>Bảng Kỵ Giỗ</code>. Nếu phối ngẫu ghi cả ngày mất và ngày giỗ theo mẫu <code>mất DD/MM/YYYY DL, giỗ DD/MM ÂL</code>, hệ thống luôn ưu tiên đúng ngày giỗ và không bị trùng lặp.</li>
+                    <li><strong>Lịch Kỵ Giỗ Tổng Hợp (3 nguồn dữ liệu):</strong> Tab <strong>📅 Quản Lý Lịch Kỵ Giỗ</strong> tự động hợp nhất dữ liệu từ <strong>👤 Nhân đinh</strong>, <strong>🌿 Nhánh PN</strong> và <strong>📜 Bảng Kỵ Giỗ</strong> (gắn nhãn màu rõ ràng cho từng dòng):
+                        <ul style="margin-top: 4px; padding-left: 18px;">
+                            <li><strong>Nguyên tắc sửa đúng nguồn gốc:</strong> Người đã có trong nhánh sẽ hiển thị nút <strong>👤 Sửa ở Nhân đinh</strong> hoặc <strong>🌿 Sửa ở Nhánh PN</strong> để cập nhật tận gốc, tránh sai lệch hoặc trùng lặp dữ liệu.</li>
+                            <li><strong>Thêm/Sửa Tiền nhân cổ (chỉ Admin toàn quyền):</strong> Nút <strong>➕ Thêm Ngày Giỗ</strong> và <strong>✏️ Sửa / 🗑️ Xóa</strong> trên sheet <code>Bảng Kỵ Giỗ</code> chỉ dùng cho các tiền nhân cổ không nằm trong nhánh con cháu hoặc phối ngẫu.</li>
+                            <li><strong>Hiển thị gọn cột Ghi chú &amp; định dạng ngày:</strong> Ghi chú tiểu sử dài được tự động tóm tắt gọn tối đa 2 dòng kèm nút <strong>Xem thêm / Thu gọn</strong>; hệ thống nhận diện chuẩn cả ngày giỗ Âm lịch có kèm năm Can Chi (VD: <code>08/01 ÂL Nhâm Thân</code>).</li>
+                        </ul>
+                    </li>
                     <li><strong>Bảo vệ dữ liệu đã kiểm toán:</strong> Chức năng <em>"Đồng bộ từ Tiểu sử"</em> đã được <strong>ẩn và vô hiệu hóa</strong> nhằm tránh ghi đè sai lệch dữ liệu gốc đã đối chiếu từ 77 trang sách gia phả.</li>
                 </ul>
             </div>
