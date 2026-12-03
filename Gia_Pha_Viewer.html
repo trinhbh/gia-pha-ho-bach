@@ -8180,31 +8180,162 @@
     function initKinshipSelectors() {
       const dl = document.getElementById("kinPeopleList");
       if (!dl || dl.options.length > 0) return;
+      const byStt = new Map(people.map(p => [p.stt, p]));
       people.forEach(p => {
         const opt = document.createElement("option");
         opt.value = `#${p.stt} ${p.ten} (${p.can} - ${p.doi})`;
         dl.appendChild(opt);
       });
+      if (typeof spouseBranches !== "undefined" && Array.isArray(spouseBranches)) {
+        spouseBranches.forEach(sb => {
+          const linked = byStt.get(sb.stt_lien_ket);
+          const opt = document.createElement("option");
+          opt.value = `[PN#${sb.id}] ${sb.ho_ten} (${sb.quan_he || "Nhánh phối ngẫu"} · gắn #${sb.stt_lien_ket} ${linked ? linked.ten : ""})`;
+          dl.appendChild(opt);
+        });
+      }
+      people.forEach(p => {
+        const pn = (p.phoi_ngau || "").trim();
+        if (!pn) return;
+        pn.split(";").map(s => s.trim()).filter(Boolean).forEach(seg => {
+          const spName = seg.split("(")[0].replace(/^(Bà|Ông)\s*\d*\s*[:：]\s*/i, "").trim();
+          if (!spName) return;
+          const opt = document.createElement("option");
+          opt.value = `[Vợ/Chồng #${p.stt}] ${spName} (Phối ngẫu của ${p.ten})`;
+          dl.appendChild(opt);
+        });
+      });
     }
 
     function parseKinInputPerson(rawVal) {
-      const m = String(rawVal || "").match(/^#(\d+)\b/);
-      if (m) return people.find(p => p.stt === parseInt(m[1], 10));
-      const q = String(rawVal || "").trim().toLowerCase();
-      if (!q) return null;
-      return people.find(p => p.ten.toLowerCase() === q) || people.find(p => p.ten.toLowerCase().includes(q));
+      const s = String(rawVal || "").trim();
+      if (!s) return null;
+      const byStt = new Map(people.map(p => [p.stt, p]));
+
+      const mSb = s.match(/^\[PN#(\d+)\]/i);
+      if (mSb && typeof spouseBranches !== "undefined") {
+        const sb = spouseBranches.find(x => x.id === parseInt(mSb[1], 10));
+        if (sb) return { type: "sb", sb, linked: byStt.get(sb.stt_lien_ket) || null, label: sb.ho_ten };
+      }
+
+      const mSp = s.match(/^\[Vợ\/Chồng #(\d+)\]\s*([^()]+)/i);
+      if (mSp) {
+        const linked = byStt.get(parseInt(mSp[1], 10));
+        if (linked) return { type: "spouse", name: mSp[2].trim(), linked, label: mSp[2].trim() };
+      }
+
+      const m = s.match(/^#(\d+)\b/);
+      if (m) {
+        const p = byStt.get(parseInt(m[1], 10));
+        return p ? { type: "person", person: p, linked: p, label: p.ten } : null;
+      }
+
+      const q = s.toLowerCase();
+      const pMatch = people.find(p => p.ten.toLowerCase() === q) || people.find(p => p.ten.toLowerCase().includes(q));
+      if (pMatch) return { type: "person", person: pMatch, linked: pMatch, label: pMatch.ten };
+
+      if (typeof spouseBranches !== "undefined") {
+        const sbMatch = spouseBranches.find(x => x.ho_ten.toLowerCase() === q) || spouseBranches.find(x => x.ho_ten.toLowerCase().includes(q));
+        if (sbMatch) return { type: "sb", sb: sbMatch, linked: byStt.get(sbMatch.stt_lien_ket) || null, label: sbMatch.ho_ten };
+      }
+
+      for (const p of people) {
+        const pn = (p.phoi_ngau || "").trim();
+        if (!pn) continue;
+        for (const seg of pn.split(";").map(x => x.trim()).filter(Boolean)) {
+          const spName = seg.split("(")[0].replace(/^(Bà|Ông)\s*\d*\s*[:：]\s*/i, "").trim();
+          if (spName && spName.toLowerCase().includes(q)) {
+            return { type: "spouse", name: spName, linked: p, label: spName };
+          }
+        }
+      }
+      return null;
     }
 
     function findKinship() {
       const box = document.getElementById("kinshipResult");
-      const pA = parseKinInputPerson(document.getElementById("kinInputA")?.value);
-      const pB = parseKinInputPerson(document.getElementById("kinInputB")?.value);
-      if (!pA || !pB) {
-        box.innerHTML = `<div style="padding:12px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#991b1b;">Vui lòng chọn hợp lệ cả Người A và Người B từ danh sách gợi ý.</div>`;
+      const selA = parseKinInputPerson(document.getElementById("kinInputA")?.value);
+      const selB = parseKinInputPerson(document.getElementById("kinInputB")?.value);
+      if (!selA || !selB) {
+        box.innerHTML = `<div style="padding:12px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#991b1b;">Vui lòng chọn hợp lệ cả Người A và Người B từ danh sách gợi ý (có thể gõ tên nhân đinh hoặc người bên nhánh phối ngẫu).</div>`;
         return;
       }
+
+      const describeSide = (sel) => {
+        if (sel.type === "sb") {
+          const rel = sel.sb.quan_he || "Thành viên nhánh phối ngẫu";
+          const via = sel.sb.ten_phoi_ngau ? ` (nhánh ${sel.sb.ten_phoi_ngau})` : "";
+          return `<strong>${escapeHtml(sel.label)}</strong> là <em>${escapeHtml(rel)}${escapeHtml(via)}</em> của <strong>#${sel.linked ? sel.linked.stt : sel.sb.stt_lien_ket} ${escapeHtml(sel.linked ? sel.linked.ten : "")}</strong>`;
+        }
+        if (sel.type === "spouse") {
+          return `<strong>${escapeHtml(sel.label)}</strong> là <em>Phối ngẫu (Vợ/Chồng)</em> của <strong>#${sel.linked.stt} ${escapeHtml(sel.linked.ten)}</strong>`;
+        }
+        return "";
+      };
+
+      // Trường hợp cả 2 cùng thuộc 1 nhánh phối ngẫu -> truy trên cây nội bộ của nhánh phối ngẫu
+      if (selA.type === "sb" && selB.type === "sb" && selA.sb.stt_lien_ket === selB.sb.stt_lien_ket) {
+        if (selA.sb.id === selB.sb.id) {
+          box.innerHTML = `<div style="padding:12px; background:#eff6ff; border-radius:8px;">Hai mục đang chọn cùng là <strong>${escapeHtml(selA.label)}</strong>.</div>`;
+          return;
+        }
+        const sameBranch = spouseBranches.filter(x => x.stt_lien_ket === selA.sb.stt_lien_ket);
+        const sbById = new Map(sameBranch.map(x => [x.id, x]));
+        const getSbChain = (start) => {
+          const ch = [];
+          const seen = new Set();
+          let cur = start;
+          while (cur && !seen.has(cur.id)) {
+            ch.push(cur);
+            seen.add(cur.id);
+            cur = (cur.id_cha_ngoai && sbById.has(cur.id_cha_ngoai)) ? sbById.get(cur.id_cha_ngoai) : null;
+          }
+          return ch;
+        };
+        const cA = getSbChain(selA.sb);
+        const cB = getSbChain(selB.sb);
+        const pB = new Map(cB.map((x, i) => [x.id, i]));
+        let lca = null, dA = -1, dB = -1;
+        for (let i = 0; i < cA.length; i++) {
+          if (pB.has(cA[i].id)) { lca = cA[i]; dA = i; dB = pB.get(cA[i].id); break; }
+        }
+        const bridge = `<div style="font-size:0.86rem; color:#0f766e; margin-bottom:8px;">🌿 Cùng thuộc nhánh phối ngẫu gắn với <strong>#${selA.linked ? selA.linked.stt : selA.sb.stt_lien_ket} ${escapeHtml(selA.linked ? selA.linked.ten : "")}</strong></div>`;
+        if (!lca) {
+          box.innerHTML = `<div class="kinship-path">${bridge}<div>${describeSide(selA)}<br>${describeSide(selB)}</div></div>`;
+          return;
+        }
+        const pathA = cA.slice(0, dA + 1).reverse().map(x => `<span class="tag tag-can1">${escapeHtml(x.ho_ten)}</span>`).join(" → ");
+        const pathB = cB.slice(0, dB + 1).reverse().map(x => `<span class="tag tag-can2">${escapeHtml(x.ho_ten)}</span>`).join(" → ");
+        box.innerHTML = `
+          <div class="kinship-path">
+            ${bridge}
+            <div style="font-size:0.86rem; margin-bottom:6px;"><strong>Tổ chung bên ngoại:</strong> ${escapeHtml(lca.ho_ten)} (${escapeHtml(lca.quan_he || "Nhánh phối ngẫu")})</div>
+            <div style="font-size:0.84rem; margin-bottom:6px; line-height:1.8;"><strong>Nhánh A:</strong> ${pathA}</div>
+            <div style="font-size:0.84rem; line-height:1.8;"><strong>Nhánh B:</strong> ${pathB}</div>
+          </div>
+        `;
+        return;
+      }
+
+      const pA = selA.linked;
+      const pB = selB.linked;
+      if (!pA || !pB) {
+        box.innerHTML = `<div style="padding:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px;">Không tìm thấy nhân đinh họ Bạch liên kết với nhánh phối ngẫu đã chọn.</div>`;
+        return;
+      }
+
+      const bridgeNotes = [describeSide(selA), describeSide(selB)].filter(Boolean);
+      const bridgeHtml = bridgeNotes.length
+        ? `<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.86rem; color:#166534; line-height:1.6;">🌿 <strong>Cầu nối phía phối ngẫu:</strong><br>${bridgeNotes.join("<br>")}</div>`
+        : "";
+
       if (pA.stt === pB.stt) {
-        box.innerHTML = `<div style="padding:12px; background:#eff6ff; border-radius:8px;">Hai mục đang chọn cùng là <strong>${escapeHtml(pA.ten)}</strong>.</div>`;
+        box.innerHTML = `
+          <div class="kinship-path">
+            ${bridgeHtml}
+            <div style="font-size:0.95rem; color:var(--primary);">📌 Hai người liên kết trực tiếp tại cùng một gia đình: <strong>#${pA.stt} ${escapeHtml(pA.ten)}</strong> (${escapeHtml(pA.can)} • ${escapeHtml(pA.doi)}).</div>
+          </div>
+        `;
         return;
       }
 
@@ -8235,7 +8366,7 @@
         }
       }
       if (!lca) {
-        box.innerHTML = `<div style="padding:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px;">Chưa nối được Tổ chung trực tiếp giữa <strong>${escapeHtml(pA.ten)}</strong> và <strong>${escapeHtml(pB.ten)}</strong> qua ID_CHA.</div>`;
+        box.innerHTML = `${bridgeHtml}<div style="padding:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px;">Chưa nối được Tổ chung trực tiếp giữa <strong>${escapeHtml(pA.ten)}</strong> và <strong>${escapeHtml(pB.ten)}</strong> qua ID_CHA.</div>`;
         return;
       }
 
@@ -8255,6 +8386,7 @@
       const pathB = chainB.slice(0, dB + 1).reverse().map(x => `<span class="tag tag-can2">#${x.stt} ${escapeHtml(x.ten)}</span>`).join(" → ");
       box.innerHTML = `
         <div class="kinship-path">
+          ${bridgeHtml}
           <div style="font-size:1rem; color:var(--primary); margin-bottom:10px;">📌 ${relationDesc}</div>
           <div style="font-size:0.86rem; margin-bottom:6px;"><strong>Tổ chung gần nhất:</strong> #${lca.stt} ${escapeHtml(lca.ten)} (${escapeHtml(lca.can)} • ${escapeHtml(lca.doi)})</div>
           <div style="font-size:0.84rem; margin-bottom:6px; line-height:1.8;"><strong>Nhánh A:</strong> ${pathA}</div>
