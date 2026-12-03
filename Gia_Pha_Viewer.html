@@ -590,6 +590,12 @@
       padding: 10px 14px;
       border-bottom: 1px solid #edf2f7;
       font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .cal-item:hover {
+      background: #f0f7ff;
     }
 
     .cal-item:last-child {
@@ -6360,6 +6366,7 @@
           if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return;
           const linked = pByStt.get(sb.stt_lien_ket);
           extraSpouseDeaths.push({
+            _sbId: sb.id,
             thang: mNum,
             ngay: String(dNum).padStart(2, "0"),
             ten: sb.ho_ten,
@@ -6372,6 +6379,7 @@
         });
       }
 
+      window._renderedCalItems = [];
       for (let m = 1; m <= 12; m++) {
         const items = [
           ...deathDays.filter(d => d.thang === m),
@@ -6384,10 +6392,12 @@
 
         let listHtml = "";
         items.forEach(it => {
+          const itemIdx = window._renderedCalItems.length;
+          window._renderedCalItems.push(it);
           const gioTxt = it.ngay_gio || `${it.ngay}/${String(it.thang).padStart(2, '0')} ÂL`;
           const matTxt = it.ngay_mat || it.nam_mat || "";
           listHtml += `
-                        <div class="cal-item">
+                        <div class="cal-item" onclick="openCalendarItemDetail(${itemIdx})" title="Bấm để xem hồ sơ chi tiết">
                             <div><span class="cal-date">Ngày ${escapeHtml(it.ngay)} ÂL:</span> <strong>${escapeHtml(it.ten)}</strong></div>
                             <div style="font-size: 0.8rem; color: var(--primary); margin-top: 3px; font-weight: 600;">
                                 🕯️ Ngày giỗ: ${escapeHtml(gioTxt)}${matTxt ? ` &nbsp;|&nbsp; <span style="color:#4a5568; font-weight:500;">⏳ Ngày mất: ${escapeHtml(matTxt)}</span>` : ""}
@@ -6406,6 +6416,84 @@
                 `;
         grid.appendChild(card);
       }
+    }
+
+    function openCalendarItemDetail(idx) {
+      const it = (window._renderedCalItems || [])[idx];
+      if (!it) return;
+
+      const cleanTitle = (s) => String(s || "")
+        .replace(/^(cụ ông|cụ bà|liệt sỹ|ông|bà)\s+/i, "")
+        .replace(/\s*\(.*?\)\s*/g, " ")
+        .replace(/\s+/g, " ")
+        .trim().toLowerCase();
+
+      const targetName = cleanTitle(it.ten);
+      const gioDay = `${it.ngay}/${String(it.thang).padStart(2, "0")}`;
+
+      if (it._sbId && typeof spouseBranches !== "undefined") {
+        const sb = spouseBranches.find(x => x.id === it._sbId);
+        if (sb) return _openSpouseDetailInModal(sb);
+      }
+
+      const personMatch = people.find(p => cleanTitle(p.ten) === targetName && (!p.ngay_gio || p.ngay_gio.includes(gioDay)))
+        || people.find(p => cleanTitle(p.ten) === targetName);
+      if (personMatch) return openModal(personMatch);
+
+      if (typeof spouseBranches !== "undefined" && Array.isArray(spouseBranches)) {
+        const sbMatch = spouseBranches.find(sb => cleanTitle(sb.ho_ten) === targetName && (!sb.ngay_gio || sb.ngay_gio.includes(gioDay)))
+          || spouseBranches.find(sb => cleanTitle(sb.ho_ten) === targetName);
+        if (sbMatch) return _openSpouseDetailInModal(sbMatch);
+      }
+
+      const body = document.getElementById("modalBody");
+      const gioTxt = it.ngay_gio || `${it.ngay}/${String(it.thang).padStart(2, "0")} ÂL`;
+      body.innerHTML = `
+        <div style="border-bottom: 2px solid var(--primary-light); padding-bottom: 12px; margin-bottom: 16px;">
+          <h2 style="color: var(--primary); margin: 0;">${escapeHtml(it.ten)}</h2>
+          <div style="color: var(--text-muted); font-size: 0.9rem; margin-top: 4px;">${escapeHtml(it.can || "Lịch Kỵ Giỗ")}</div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; font-size:0.92rem;">
+          <div><strong>Ngày giỗ ÂL:</strong> <span style="color:#9b2c2c; font-weight:700;">${escapeHtml(gioTxt)}</span></div>
+          <div><strong>Năm mất / Ngày mất:</strong> ${escapeHtml(it.ngay_mat || it.nam_mat || "Chưa ghi nhận")}</div>
+        </div>
+        <div style="font-size:0.92rem;">
+          <strong>Thông tin &amp; Ghi chú:</strong>
+          <div style="background:#f7fafc; padding:10px 12px; border-radius:6px; margin-top:4px; border:1px solid var(--border); line-height:1.6;">
+            ${escapeHtml(it.ghi || "Không có thông tin thêm")}
+          </div>
+        </div>
+      `;
+      document.getElementById("personModal").classList.add("active");
+    }
+
+    function _openSpouseDetailInModal(sb) {
+      const linked = people.find(p => p.stt === sb.stt_lien_ket);
+      const gps = parseGpsCoord(sb.mo_phan_gps);
+      const body = document.getElementById("modalBody");
+      body.innerHTML = `
+        <div style="border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px;">
+          <h2 style="color: #0f766e; margin: 0;">🌿 ${escapeHtml(sb.ho_ten)}</h2>
+          <div style="color: var(--text-muted); font-size: 0.9rem; margin-top: 4px;">
+            ${escapeHtml(sb.quan_he || "Nhánh Phối Ngẫu")} ${linked ? `· Gắn với #${linked.stt} ${escapeHtml(linked.ten)}` : ""}
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; font-size:0.92rem;">
+          <div><strong>Giới tính:</strong> ${escapeHtml(sb.gioi_tinh || "—")}</div>
+          <div><strong>Phối ngẫu cầu nối:</strong> ${escapeHtml(sb.ten_phoi_ngau || "—")}</div>
+          <div><strong>Năm sinh:</strong> ${escapeHtml(sb.nam_sinh || "Chưa rõ")}</div>
+          <div><strong>Năm mất / Thọ:</strong> ${escapeHtml(sb.nam_mat || "Còn sống hoặc chưa rõ")}</div>
+          <div><strong>Ngày giỗ ÂL:</strong> <span style="color:#9b2c2c; font-weight:700;">${escapeHtml(sb.ngay_gio || "Chưa ghi nhận")}</span></div>
+          <div><strong>Mộ phần:</strong> ${escapeHtml(sb.mo_phan || "Chưa rõ")}</div>
+          ${gps ? `<div style="grid-column:1/-1;"><a href="https://www.google.com/maps?q=${gps.lat},${gps.lng}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:600;">🗺️ Tọa độ mộ phần (${gps.lat}, ${gps.lng}) — Dẫn đường Google Maps ↗</a></div>` : ""}
+        </div>
+        ${sb.ghi_chu ? `<div style="font-size:0.92rem; margin-bottom:14px;"><strong>Ghi chú:</strong><div style="background:#f7fafc; padding:10px 12px; border-radius:6px; margin-top:4px; border:1px solid var(--border);">${escapeHtml(sb.ghi_chu)}</div></div>` : ""}
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${linked ? `<button type="button" class="branch-action-btn" onclick="openModal(${linked.stt})">👤 Xem hồ sơ ${escapeHtml(linked.ten)}</button>` : ""}
+          <button type="button" class="branch-action-btn" style="background:#f0fdf4; border-color:#86efac; color:#15803d;" onclick="openSpouseBranchViewModal(${sb.stt_lien_ket})">🌿 Xem cây nhánh phối ngẫu</button>
+        </div>
+      `;
+      document.getElementById("personModal").classList.add("active");
     }
 
     function escapeHtml(str) {
