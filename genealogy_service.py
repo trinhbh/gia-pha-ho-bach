@@ -1716,17 +1716,15 @@ def _format_spouse_summary(sb: dict) -> str:
     return f"{name} ({', '.join(parts)})" if parts else name
 
 
-def sync_person_spouses_from_branch(stt_lien_ket: int, excel_path=EXCEL_PATH) -> str | None:
+def sync_person_spouses_from_branch(stt_lien_ket: int, excel_path=EXCEL_PATH, allow_clear: bool = False) -> str | None:
     """Đồng bộ danh sách Vợ/Chồng từ 'nhanh_phoi_ngau' sang ô 'Phối ngẫu' của nhân đinh chính."""
     spouses = [
         x for x in load_spouse_branches(stt_lien_ket=int(stt_lien_ket), excel_path=excel_path)
         if _is_direct_spouse_relation(x.get("quan_he", ""))
     ]
-    if not spouses:
+    if not spouses and not allow_clear:
         return None
     summary = "; ".join(_format_spouse_summary(x) for x in spouses if str(x.get("ho_ten") or "").strip())
-    if not summary:
-        return None
     person = next((p for p in load_all_data(excel_path)["people"] if p["stt"] == int(stt_lien_ket)), None)
     if person and str(person.get("phoi_ngau") or "").strip() != summary:
         update_person(int(stt_lien_ket), {**person, "phoi_ngau": summary}, excel_path=excel_path)
@@ -1737,6 +1735,9 @@ def delete_spouse_branch_member(member_id: int, excel_path=EXCEL_PATH) -> bool:
     """Xóa thành viên trong sheet 'nhanh_phoi_ngau' theo ID (chặn nếu còn con phụ thuộc)."""
     member_id = int(member_id)
     all_items = load_spouse_branches(excel_path=excel_path)
+    target = next((x for x in all_items if x["id"] == member_id), None)
+    if not target:
+        raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
     if any(x["id_cha_ngoai"] == member_id for x in all_items):
         raise ValueError("Không thể xóa vì vẫn còn con/cháu bên nhánh phối ngẫu phụ thuộc người này.")
 
@@ -1748,6 +1749,8 @@ def delete_spouse_branch_member(member_id: int, excel_path=EXCEL_PATH) -> bool:
             parsed = _parse_spouse_branch_rows([SPOUSE_BRANCH_HEADERS, row])
             if parsed and parsed[0]["id"] == member_id:
                 ws.delete_rows(idx)
+                if _is_direct_spouse_relation(target.get("quan_he", "")):
+                    sync_person_spouses_from_branch(target["stt_lien_ket"], excel_path=excel_path, allow_clear=True)
                 return True
         raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
 
@@ -1763,6 +1766,8 @@ def delete_spouse_branch_member(member_id: int, excel_path=EXCEL_PATH) -> bool:
             ws.delete_rows(r, 1)
             wb.save(excel_path)
             wb.close()
+            if _is_direct_spouse_relation(target.get("quan_he", "")):
+                sync_person_spouses_from_branch(target["stt_lien_ket"], excel_path=excel_path, allow_clear=True)
             return True
     wb.close()
     raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")

@@ -741,9 +741,12 @@
                         <small class="field-hint">Nếu Cha có nhiều vợ, chọn hoặc ghi đúng tên người Mẹ sinh ra</small>
                     </div>
                     <div class="form-group full">
-                        <label>Phối ngẫu (Vợ / Chồng)</label>
-                        <input type="text" id="f_phoi_ngau" placeholder="VD: Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (mất 01/05/1990 DL, giỗ 08/04 ÂL)">
-                        <small class="field-hint">Nếu có <b>nhiều vợ/chồng</b>, ngăn cách bằng dấu chấm phẩy <code>;</code>. Nếu ghi ngày mất &amp; giỗ của phối ngẫu, dùng mẫu <code>mất DD/MM/YYYY DL, giỗ DD/MM ÂL</code> để lịch giỗ quét chính xác. VD: <code>Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (mất 01/05/1990 DL, giỗ 08/04 ÂL)</code></small>
+                        <label>Phối ngẫu (Vợ / Chồng) <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự đồng bộ từ Nhánh Phối Ngẫu)</span></label>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <input type="text" id="f_phoi_ngau" readonly placeholder="Tự động đồng bộ khi nhập tại Nhánh Phối Ngẫu" style="flex:1; min-width:220px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                            <button type="button" id="btnEditSpouseViaBranch" class="btn btn-light btn-sm" style="display:none;" onclick="openSpouseBranchManager(Number(document.getElementById('f_stt').value))">🌿 Sửa ở Nhánh PN</button>
+                        </div>
+                        <small class="field-hint">Ô này bị khóa sửa trực tiếp. Để thêm/sửa vợ hoặc chồng, bấm <b>🌿 Sửa ở Nhánh PN</b> (hoặc nút <b>🌿 PN</b> ngoài danh sách) và chọn Quan hệ <code>Vợ / Chồng</code>.</small>
                     </div>
                 </div>
 
@@ -1845,9 +1848,13 @@
                 document.getElementById("f_ghi_chu").value = p.ghi_chu;
                 const btnSb = document.getElementById("btnOpenSpouseBranchFromModal");
                 if (btnSb) btnSb.style.display = "inline-flex";
+                const btnSbInline = document.getElementById("btnEditSpouseViaBranch");
+                if (btnSbInline) btnSbInline.style.display = "inline-flex";
             } else {
                 const btnSb = document.getElementById("btnOpenSpouseBranchFromModal");
                 if (btnSb) btnSb.style.display = "none";
+                const btnSbInline = document.getElementById("btnEditSpouseViaBranch");
+                if (btnSbInline) btnSbInline.style.display = "none";
                 document.getElementById("personModalTitle").textContent = "Thêm Con Cháu Mới";
                 document.getElementById("f_stt").value = "";
                 const editable = computeEditableSttSet();
@@ -2134,6 +2141,7 @@
             }
             showToast(data.message, "success");
             if (_sbCurrentPerson) await loadSpouseBranchList(_sbCurrentPerson.stt);
+            await loadData();
         }
 
         function renderDeaths() {
