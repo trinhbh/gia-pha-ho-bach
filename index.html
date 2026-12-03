@@ -18206,14 +18206,15 @@
         return;
       }
 
-      const appendSpouseTail = (sel, tagClass) => {
+      const buildBranchDisplay = (sel, baseChain, depthIdx, tagClass) => {
+        const baseTags = baseChain.slice(0, depthIdx + 1).reverse()
+          .map(x => `<span class="tag ${tagClass}">#${x.stt} ${escapeHtml(x.ten)}</span>`)
+          .join(" → ");
+
         if (sel.type === "spouse") {
-          return ` → <span class="tag ${tagClass}" style="background:#dcfce7; color:#166534; border:1px solid #86efac;">💍 ${escapeHtml(sel.label)} (Phối ngẫu)</span>`;
+          return `${baseTags} ↔ <span class="tag" style="background:#dcfce7; color:#166534; border:1px solid #86efac;">💍 ${escapeHtml(sel.label)} (Phối ngẫu)</span>`;
         }
         if (sel.type === "sb") {
-          const viaTag = sel.sb.ten_phoi_ngau
-            ? ` → <span class="tag" style="background:#fef9c3; color:#854d0e; border:1px solid #fde047;">💍 ${escapeHtml(sel.sb.ten_phoi_ngau)}</span>`
-            : "";
           const sameBranch = (typeof spouseBranches !== "undefined" ? spouseBranches : []).filter(x => x.stt_lien_ket === sel.sb.stt_lien_ket);
           const sbById = new Map(sameBranch.map(x => [x.id, x]));
           const sbChain = [];
@@ -18227,9 +18228,26 @@
           const sbTags = sbChain.reverse().map(x =>
             `<span class="tag" style="background:#dcfce7; color:#166534; border:1px solid #86efac;">🌿 ${escapeHtml(x.ho_ten)}${x.quan_he ? ` (${escapeHtml(x.quan_he)})` : ""}</span>`
           ).join(" → ");
-          return `${viaTag} → ${sbTags}`;
+          const viaTag = sel.sb.ten_phoi_ngau
+            ? `<span class="tag" style="background:#fef9c3; color:#854d0e; border:1px solid #fde047;">💍 ${escapeHtml(sel.sb.ten_phoi_ngau)}</span>`
+            : "";
+
+          const qh = (sel.sb.quan_he || "").toLowerCase();
+          const isUpperGen = /(cha|mẹ|bố|má|ông|bà|cụ|kỵ|tổ)/i.test(qh);
+          const isSibling = /(anh|chị|em)/i.test(qh);
+
+          if (isUpperGen) {
+            const spouseSide = viaTag ? `${sbTags} → ${viaTag}` : sbTags;
+            return `${spouseSide} ↔ ${baseTags}`;
+          }
+          if (isSibling) {
+            const spouseSide = viaTag ? `${sbTags} (anh/chị/em với ${viaTag})` : sbTags;
+            return `${spouseSide} ↔ ${baseTags}`;
+          }
+          const spouseSide = viaTag ? `${viaTag} → ${sbTags}` : sbTags;
+          return `${baseTags} ↔ ${spouseSide}`;
         }
-        return "";
+        return baseTags;
       };
 
       let relationDesc = "";
@@ -18249,8 +18267,8 @@
         : "";
       const mainSummarySuffix = bridgeNotes.length ? ")" : "";
 
-      const pathA = chainA.slice(0, dA + 1).reverse().map(x => `<span class="tag tag-can1">#${x.stt} ${escapeHtml(x.ten)}</span>`).join(" → ") + appendSpouseTail(selA, "tag-can1");
-      const pathB = chainB.slice(0, dB + 1).reverse().map(x => `<span class="tag tag-can2">#${x.stt} ${escapeHtml(x.ten)}</span>`).join(" → ") + appendSpouseTail(selB, "tag-can2");
+      const pathA = buildBranchDisplay(selA, chainA, dA, "tag-can1");
+      const pathB = buildBranchDisplay(selB, chainB, dB, "tag-can2");
       box.innerHTML = `
         <div class="kinship-path">
           ${bridgeHtml}
