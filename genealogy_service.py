@@ -88,13 +88,12 @@ def parse_lunar_date(date_str):
     s = str(date_str).strip()
     s_clean = s.replace("ÂL", "").replace("AL", "").replace("âl", "").replace("al", "").strip()
     if "/" in s_clean:
-        parts = s_clean.split("/")
-        try:
-            d = int(parts[0].strip())
-            m = int(parts[1].strip())
-            return f"{d:02d}", m
-        except (ValueError, IndexError):
-            pass
+        m_slash = re.search(r"([0-9]{1,2})\s*/\s*([0-9]{1,2})", s_clean)
+        if m_slash:
+            d = int(m_slash.group(1))
+            m = int(m_slash.group(2))
+            if 1 <= d <= 31 and 1 <= m <= 12:
+                return f"{d:02d}", m
     if "tháng" in s.lower():
         parts = re.split(r"tháng", s, flags=re.IGNORECASE)
         d_part = re.sub(r"ngày", "", parts[0], flags=re.IGNORECASE).strip()
