@@ -1618,6 +1618,8 @@ def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
             ws = ss.add_worksheet(title=SPOUSE_BRANCH_SHEET_NAME, rows=1000, cols=len(SPOUSE_BRANCH_HEADERS))
             ws.update("A1:O1", [SPOUSE_BRANCH_HEADERS])
         ws.append_row(row_vals, value_input_option="USER_ENTERED")
+        if _is_direct_spouse_relation(item.get("quan_he", "")):
+            sync_person_spouses_from_branch(stt_lk, excel_path=excel_path)
         return item
 
     wb = openpyxl.load_workbook(excel_path)
@@ -1629,6 +1631,8 @@ def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
     ws.append(row_vals)
     wb.save(excel_path)
     wb.close()
+    if _is_direct_spouse_relation(item.get("quan_he", "")):
+        sync_person_spouses_from_branch(stt_lk, excel_path=excel_path)
     return item
 
 
@@ -1653,6 +1657,8 @@ def update_spouse_branch_member(member_id: int, data: dict, excel_path=EXCEL_PAT
         if not str(updated.get("ho_ten") or "").strip():
             raise ValueError("Họ và tên không được để trống.")
         ws.update(f"A{target_row_idx}:O{target_row_idx}", [_spouse_branch_to_row(updated)], value_input_option="USER_ENTERED")
+        if _is_direct_spouse_relation(updated.get("quan_he", "")) or _is_direct_spouse_relation(current_item.get("quan_he", "")):
+            sync_person_spouses_from_branch(updated["stt_lien_ket"], excel_path=excel_path)
         return updated
 
     wb = openpyxl.load_workbook(excel_path)
@@ -1680,7 +1686,51 @@ def update_spouse_branch_member(member_id: int, data: dict, excel_path=EXCEL_PAT
         ws.cell(target_row_idx, col_idx, val)
     wb.save(excel_path)
     wb.close()
+    if _is_direct_spouse_relation(updated.get("quan_he", "")) or _is_direct_spouse_relation(current_item.get("quan_he", "")):
+        sync_person_spouses_from_branch(updated["stt_lien_ket"], excel_path=excel_path)
     return updated
+
+
+def _is_direct_spouse_relation(quan_he: str) -> bool:
+    s = re.sub(r"\s+", " ", str(quan_he or "").strip().lower())
+    return bool(re.match(r"^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*/\s*chồng)$", s))
+
+
+def _format_spouse_summary(sb: dict) -> str:
+    name = str(sb.get("ho_ten") or "").strip()
+    parts = []
+    ns = str(sb.get("nam_sinh") or "").strip()
+    nm = str(sb.get("nam_mat") or "").strip()
+    ng = str(sb.get("ngay_gio") or "").strip()
+    mp = str(sb.get("mo_phan") or "").strip()
+    if ns and nm:
+        parts.append(f"{ns} - {nm}")
+    elif ns:
+        parts.append(f"sinh {ns}")
+    elif nm:
+        parts.append(f"mất {nm}")
+    if ng:
+        parts.append(f"giỗ {ng}")
+    if mp:
+        parts.append(f"mộ: {mp}")
+    return f"{name} ({', '.join(parts)})" if parts else name
+
+
+def sync_person_spouses_from_branch(stt_lien_ket: int, excel_path=EXCEL_PATH) -> str | None:
+    """Đồng bộ danh sách Vợ/Chồng từ 'nhanh_phoi_ngau' sang ô 'Phối ngẫu' của nhân đinh chính."""
+    spouses = [
+        x for x in load_spouse_branches(stt_lien_ket=int(stt_lien_ket), excel_path=excel_path)
+        if _is_direct_spouse_relation(x.get("quan_he", ""))
+    ]
+    if not spouses:
+        return None
+    summary = "; ".join(_format_spouse_summary(x) for x in spouses if str(x.get("ho_ten") or "").strip())
+    if not summary:
+        return None
+    person = next((p for p in load_all_data(excel_path)["people"] if p["stt"] == int(stt_lien_ket)), None)
+    if person and str(person.get("phoi_ngau") or "").strip() != summary:
+        update_person(int(stt_lien_ket), {**person, "phoi_ngau": summary}, excel_path=excel_path)
+    return summary
 
 
 def delete_spouse_branch_member(member_id: int, excel_path=EXCEL_PATH) -> bool:

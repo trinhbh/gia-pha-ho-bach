@@ -867,14 +867,16 @@
                     </div>
                     <div class="form-group">
                         <label>Quan hệ với nhân đinh</label>
-                        <input type="text" id="sb_quan_he" list="sbRelationOptions" placeholder="VD: Cha vợ, Mẹ vợ, Anh vợ, Cháu ngoại...">
+                        <input type="text" id="sb_quan_he" list="sbRelationOptions" placeholder="VD: Vợ / Chồng, Cha vợ, Mẹ vợ...">
                         <datalist id="sbRelationOptions">
+                            <option value="Vợ / Chồng"></option>
                             <option value="Cha vợ / Cha chồng"></option>
                             <option value="Mẹ vợ / Mẹ chồng"></option>
                             <option value="Anh / Chị / Em vợ-chồng"></option>
                             <option value="Con / Cháu bên ngoại"></option>
                             <option value="Tổ tiên bên ngoại"></option>
                         </datalist>
+                        <small class="field-hint">Chọn <code>Vợ / Chồng</code> để tự động đồng bộ tên, năm sinh/mất, ngày giỗ sang hồ sơ chính (chỉ cần nhập 1 nơi).</small>
                     </div>
                     <div class="form-group">
                         <label>Giới tính</label>
@@ -2101,6 +2103,7 @@
             showToast(data.message, "success");
             resetSpouseBranchForm();
             await loadSpouseBranchList(payload.stt_lien_ket);
+            await loadData();
         }
 
         function captureSpouseTombGps() {
