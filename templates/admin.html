@@ -731,14 +731,16 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label>Tên Cha (tự điền hoặc nhập tay)</label>
-                        <input type="text" id="f_cha" placeholder="VD: Bạch Hưng Tạo">
-                        <small class="field-hint">Nếu là con của node Nữ, điền tên Chồng của bà (VD: <code>Nguyễn Văn A</code>)</small>
+                        <label>Tên Cha <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(chọn từ danh sách)</span></label>
+                        <select id="f_cha_select" onchange="onParentNameSelectChange('cha')"></select>
+                        <input type="text" id="f_cha" readonly placeholder="Tự động điền khi chọn Thân phụ" style="margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                        <small class="field-hint">Tự động lấy theo Thân phụ (hoặc chọn Chồng nếu mẹ là node Nữ).</small>
                     </div>
                     <div class="form-group">
-                        <label>Thân mẫu (Mẹ)</label>
-                        <input type="text" id="f_me" placeholder="VD: Phạm Thị Hàng Nhất">
-                        <small class="field-hint">Nếu Cha có nhiều vợ, chọn hoặc ghi đúng tên người Mẹ sinh ra</small>
+                        <label>Thân mẫu (Mẹ) <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(chọn từ danh sách)</span></label>
+                        <select id="f_me_select" onchange="onParentNameSelectChange('me')"></select>
+                        <input type="text" id="f_me" readonly placeholder="Chọn từ danh sách phối ngẫu của Cha" style="margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                        <small class="field-hint">Chọn đúng người Mẹ từ danh sách Phối ngẫu của Cha ở trên (hạn chế nhập tay sai chính tả).</small>
                     </div>
                     <div class="form-group full">
                         <label>Phối ngẫu (Vợ / Chồng) <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự đồng bộ từ Nhánh Phối Ngẫu)</span></label>
@@ -1534,6 +1536,98 @@
             if (doiTag) doiTag.style.display = locked ? "inline" : "none";
         }
 
+        function _extractSpouseNamesList(phoiNgauStr) {
+            return String(phoiNgauStr || "").split(";").map(s => s.trim()).filter(Boolean)
+                .map(s => extractSpouseName(s)).filter(Boolean);
+        }
+
+        function populateParentNameSelectors(father, isInitialLoad) {
+            const chaSel = document.getElementById("f_cha_select");
+            const meSel = document.getElementById("f_me_select");
+            const chaInp = document.getElementById("f_cha");
+            const meInp = document.getElementById("f_me");
+            if (!chaSel || !meSel || !chaInp || !meInp) return;
+
+            const curCha = (chaInp.value || "").trim();
+            const curMe = (meInp.value || "").trim();
+
+            if (!father) {
+                chaSel.innerHTML = `<option value="">— Không có / Chưa chọn —</option>` +
+                    (curCha ? `<option value="${escapeHtml(curCha)}">${escapeHtml(curCha)}</option>` : "") +
+                    `<option value="__CUSTOM__">✏️ Nhập tay khác...</option>`;
+                meSel.innerHTML = `<option value="">— Không có / Chưa chọn —</option>` +
+                    (curMe ? `<option value="${escapeHtml(curMe)}">${escapeHtml(curMe)}</option>` : "") +
+                    `<option value="__CUSTOM__">✏️ Nhập tay khác...</option>`;
+                chaSel.value = curCha || "";
+                meSel.value = curMe || "";
+                chaInp.readOnly = true;
+                meInp.readOnly = true;
+                return;
+            }
+
+            const isFemale = (father.gioi_tinh || "").trim().toLowerCase() === "nữ";
+            const spouses = _extractSpouseNamesList(father.phoi_ngau);
+
+            if (isFemale) {
+                const chaOpts = [...spouses];
+                if (curCha && curCha !== father.ho_ten && !chaOpts.includes(curCha)) chaOpts.unshift(curCha);
+                chaSel.innerHTML = `<option value="">— Chọn Chồng của ${escapeHtml(father.ho_ten)} —</option>` +
+                    chaOpts.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("") +
+                    `<option value="__CUSTOM__">✏️ Nhập tay khác...</option>`;
+                if (!isInitialLoad || curCha === father.ho_ten) {
+                    const firstH = spouses[0] || "";
+                    chaSel.value = firstH;
+                    chaInp.value = firstH;
+                } else {
+                    chaSel.value = chaOpts.includes(curCha) ? curCha : "";
+                }
+
+                meSel.innerHTML = `<option value="${escapeHtml(father.ho_ten)}">${escapeHtml(father.ho_ten)} (Thân mẫu)</option>`;
+                meSel.value = father.ho_ten;
+                if (!isInitialLoad || !curMe) meInp.value = father.ho_ten;
+            } else {
+                chaSel.innerHTML = `<option value="${escapeHtml(father.ho_ten)}">${escapeHtml(father.ho_ten)} (Thân phụ)</option>`;
+                chaSel.value = father.ho_ten;
+                if (!isInitialLoad) chaInp.value = father.ho_ten;
+
+                const meOpts = [...spouses];
+                if (curMe && !meOpts.includes(curMe)) meOpts.unshift(curMe);
+                meSel.innerHTML = `<option value="">— Chọn Mẹ (từ Phối ngẫu của Cha) —</option>` +
+                    meOpts.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("") +
+                    `<option value="__CUSTOM__">✏️ Nhập tay khác...</option>`;
+                if (!isInitialLoad) {
+                    const autoMe = spouses.length === 1 ? spouses[0] : (curMe && meOpts.includes(curMe) ? curMe : "");
+                    meSel.value = autoMe;
+                    meInp.value = autoMe;
+                } else {
+                    meSel.value = meOpts.includes(curMe) ? curMe : "";
+                }
+            }
+            chaInp.readOnly = true;
+            chaInp.style.backgroundColor = "#f3f4f6";
+            chaInp.style.cursor = "not-allowed";
+            meInp.readOnly = true;
+            meInp.style.backgroundColor = "#f3f4f6";
+            meInp.style.cursor = "not-allowed";
+        }
+
+        function onParentNameSelectChange(kind) {
+            const sel = document.getElementById(kind === "cha" ? "f_cha_select" : "f_me_select");
+            const inp = document.getElementById(kind === "cha" ? "f_cha" : "f_me");
+            if (!sel || !inp) return;
+            if (sel.value === "__CUSTOM__") {
+                inp.readOnly = false;
+                inp.style.backgroundColor = "#ffffff";
+                inp.style.cursor = "text";
+                inp.focus();
+            } else {
+                inp.readOnly = true;
+                inp.style.backgroundColor = "#f3f4f6";
+                inp.style.cursor = "not-allowed";
+                inp.value = sel.value;
+            }
+        }
+
         function selectFather(stt, isInitialLoad = false) {
             const idVal = parseInt(stt || "0", 10);
             document.getElementById("f_id_cha").value = idVal;
@@ -1543,6 +1637,7 @@
             if (idVal === 0) {
                 searchInput.value = "";
                 if (!isInitialLoad) document.getElementById("f_cha").value = "";
+                populateParentNameSelectors(null, isInitialLoad);
                 hint.textContent = "Đang chọn: Không có Cha / Mẹ trên cây (ID_CHA = 0)";
                 syncCanDoiLockState(false);
             } else {
@@ -1562,21 +1657,12 @@
                             doiEl.value = computeNextDoi(father.doi);
                         }
                     }
-                    if (isFemale) {
-                        const husband = extractSpouseName(father.phoi_ngau);
-                        if (!isInitialLoad || !document.getElementById("f_me").value.trim()) {
-                            document.getElementById("f_me").value = father.ho_ten;
-                        }
-                        if (!isInitialLoad || document.getElementById("f_cha").value.trim() === father.ho_ten) {
-                            document.getElementById("f_cha").value = husband;
-                        }
-                    } else if (!isInitialLoad) {
-                        document.getElementById("f_cha").value = father.ho_ten;
-                    }
+                    populateParentNameSelectors(father, isInitialLoad);
                     syncCanDoiLockState(true);
                     const parentCtx = node.parentName ? ` • Con cụ ${node.parentName}` : "";
                     hint.textContent = `Đã gắn ID_CHA = ${father.stt} (${father.ho_ten}${isFemale ? " - Mẹ" : ""}${parentCtx})`;
                 } else {
+                    populateParentNameSelectors(null, isInitialLoad);
                     syncCanDoiLockState(false);
                 }
             }
