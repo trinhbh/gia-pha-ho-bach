@@ -485,8 +485,8 @@
             <div class="card">
                 <div class="toolbar">
                     <div>
-                        <strong style="color: var(--primary);">Danh sách Bảng Kỵ Giỗ gốc trong Excel</strong>
-                        <span id="deathsCountBadge" class="badge" style="margin-left: 8px;">0 dòng</span>
+                        <strong style="color: var(--primary);">Lịch Kỵ Giỗ Tổng Hợp (Nhân đinh • Nhánh PN • Bảng Kỵ Giỗ)</strong>
+                        <span id="deathsCountBadge" class="badge" style="margin-left: 8px;">0 ngày giỗ</span>
                     </div>
                     <button id="btnAddDeath" class="btn btn-primary auth-only" style="display:none;" onclick="openDeathModal()">➕ Thêm Ngày Giỗ</button>
                 </div>
@@ -2284,12 +2284,15 @@
             const fullAdmin = isFullAdmin();
             const btnAdd = document.getElementById("btnAddDeath");
             if (btnAdd) btnAdd.style.display = fullAdmin ? "inline-flex" : "none";
-            document.getElementById("deathsCountBadge").textContent = `${appData.raw_deaths.length} dòng`;
+            const deathList = (appData && Array.isArray(appData.deaths)) ? appData.deaths : (appData.raw_deaths || []);
+            document.getElementById("deathsCountBadge").textContent = `${deathList.length} ngày giỗ`;
             const tbody = document.getElementById("deathsBody");
             tbody.innerHTML = "";
 
             const peopleByClean = new Map();
+            const peopleByStt = new Map();
             (appData.people || []).forEach(p => {
+                peopleByStt.set(p.stt, p);
                 const k = _cleanDeathPersonName(p.ho_ten);
                 if (k && !peopleByClean.has(k)) peopleByClean.set(k, p);
             });
@@ -2299,35 +2302,35 @@
                 if (k && !sbByClean.has(k)) sbByClean.set(k, sb);
             });
 
-            appData.raw_deaths.forEach(d => {
+            deathList.forEach(d => {
                 const cleanKey = _cleanDeathPersonName(d.ten);
                 const matchedPerson = peopleByClean.get(cleanKey);
                 const matchedSb = !matchedPerson ? sbByClean.get(cleanKey) : null;
+                let sourceBadge = '<span class="badge" style="background:#fef3c7; color:#92400e;">📜 Bảng Kỵ Giỗ</span>';
                 let actionHtml = '<span style="font-size:0.78rem; color:var(--muted);">Chỉ xem</span>';
 
-                if (fullAdmin) {
-                    if (matchedPerson) {
-                        actionHtml = `
-                            <button class="btn btn-light btn-sm" title="Đã có trong nhánh chính — bấm để sửa tại Hồ sơ Nhân đinh" onclick="openPersonModal(${matchedPerson.stt})">👤 Sửa ở Nhân đinh</button>
-                            <button class="btn btn-danger btn-sm auth-only" title="Xóa dòng dư khỏi Bảng Kỵ Giỗ" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
-                        `;
-                    } else if (matchedSb) {
-                        actionHtml = `
-                            <button class="btn btn-light btn-sm" title="Đã có trong Nhánh Phối Ngẫu — bấm để sửa tại Nhánh PN" onclick="openSpouseBranchManager(${matchedSb.stt_lien_ket})">🌿 Sửa ở Nhánh PN</button>
-                            <button class="btn btn-danger btn-sm auth-only" title="Xóa dòng dư khỏi Bảng Kỵ Giỗ" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
-                        `;
-                    } else {
-                        actionHtml = `
-                            <button class="btn btn-blue btn-sm auth-only" onclick="openDeathModal(${d.row_idx})">✏️ Sửa</button>
-                            <button class="btn btn-danger btn-sm auth-only" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
-                        `;
+                if (matchedPerson) {
+                    sourceBadge = '<span class="badge" style="background:#dbeafe; color:#1e40af;">👤 Nhân đinh</span>';
+                    if (canEditPerson(matchedPerson)) {
+                        actionHtml = `<button class="btn btn-light btn-sm" onclick="openPersonModal(${matchedPerson.stt})">👤 Sửa ở Nhân đinh</button>`;
                     }
+                } else if (matchedSb) {
+                    sourceBadge = '<span class="badge" style="background:#dcfce7; color:#166534;">🌿 Nhánh PN</span>';
+                    const linkedP = peopleByStt.get(matchedSb.stt_lien_ket);
+                    if (linkedP && canEditPerson(linkedP)) {
+                        actionHtml = `<button class="btn btn-light btn-sm" onclick="openSpouseBranchManager(${matchedSb.stt_lien_ket})">🌿 Sửa ở Nhánh PN</button>`;
+                    }
+                } else if (fullAdmin && d.row_idx) {
+                    actionHtml = `
+                        <button class="btn btn-blue btn-sm auth-only" onclick="openDeathModal(${d.row_idx})">✏️ Sửa</button>
+                        <button class="btn btn-danger btn-sm auth-only" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
+                    `;
                 }
 
                 const tr = document.createElement("tr");
                 tr.innerHTML = `
                     <td><strong style="color:var(--primary);">${escapeHtml(d.ngay_str)}</strong></td>
-                    <td><strong>${escapeHtml(d.ten)}</strong></td>
+                    <td><strong>${escapeHtml(d.ten)}</strong> <div style="margin-top:3px;">${sourceBadge}</div></td>
                     <td><span class="badge">${escapeHtml(d.can)}</span></td>
                     <td>${escapeHtml(d.mo || "—")}</td>
                     <td style="font-size:0.84rem;">${escapeHtml(d.ghi || "—")}</td>

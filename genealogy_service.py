@@ -260,6 +260,7 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
             seen_keys.add((d_str, m_num, name_clean))
             seen_keys.add((d_str, m_num, name_core))
             gio_items.append({
+                "row_idx": row_idx,
                 "thang": m_num,
                 "ngay": d_str,
                 "ten": name,
