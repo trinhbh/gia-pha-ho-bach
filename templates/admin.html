@@ -2536,6 +2536,13 @@
                     area.innerHTML = `<span class="user-chip">⚠️ Chưa cấu hình GOOGLE_CLIENT_ID</span>`;
                 }
             }
+            if (typeof appData !== "undefined" && appData) {
+                if (Array.isArray(appData.raw_deaths)) renderDeaths();
+                if (Array.isArray(appData.people)) {
+                    renderPeople();
+                    renderAdminTree();
+                }
+            }
         }
 
         async function initAuth() {
