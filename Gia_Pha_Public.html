@@ -530,6 +530,37 @@
       text-decoration: none;
     }
 
+    .kin-dropdown {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      z-index: 950;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+      display: none;
+      margin-top: 4px;
+    }
+
+    .kin-dropdown.open {
+      display: block;
+    }
+
+    .kin-drop-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.86rem;
+    }
+
+    .kin-drop-item:hover {
+      background: #eff6ff;
+    }
+
     /* Calendar Grid */
     .calendar-grid {
       display: grid;
@@ -1954,17 +1985,22 @@
           Chọn 2 người bất kỳ trong gia phả để tìm Tổ chung gần nhất, xem nhánh nối từ đời trước và gợi ý cách xưng hô theo vai vế.
         </p>
         <div class="kinship-grid">
-          <div>
+          <div style="position:relative;">
             <label style="display:block; font-weight:600; font-size:0.86rem; margin-bottom:4px;">Người thứ nhất (A)</label>
-            <input type="text" id="kinInputA" list="kinPeopleList" class="search-input" placeholder="Gõ tên để chọn Người A..." style="width:100%;">
+            <input type="text" id="kinInputA" class="search-input" autocomplete="off"
+              placeholder="Gõ tên (có dấu hoặc không dấu) hoặc STT..."
+              onfocus="openKinDrop('A')" oninput="renderKinDrop('A', this.value)" style="width:100%;">
+            <div id="kinDropA" class="kin-dropdown"></div>
           </div>
-          <div>
+          <div style="position:relative;">
             <label style="display:block; font-weight:600; font-size:0.86rem; margin-bottom:4px;">Người thứ hai (B)</label>
-            <input type="text" id="kinInputB" list="kinPeopleList" class="search-input" placeholder="Gõ tên để chọn Người B..." style="width:100%;">
+            <input type="text" id="kinInputB" class="search-input" autocomplete="off"
+              placeholder="Gõ tên nhân đinh hoặc vợ/chồng, bên ngoại..."
+              onfocus="openKinDrop('B')" oninput="renderKinDrop('B', this.value)" style="width:100%;">
+            <div id="kinDropB" class="kin-dropdown"></div>
           </div>
           <button type="button" class="pill-btn active" onclick="findKinship()" style="padding:10px 18px;">🔍 Tìm quan hệ</button>
         </div>
-        <datalist id="kinPeopleList"></datalist>
         <div id="kinshipResult"></div>
       </div>
     </div>
@@ -17605,21 +17641,33 @@
       setTimeout(() => _tombMapInstance.invalidateSize(), 150);
     }
 
+    let _kinOptionsList = [];
+    function _kinNorm(t) {
+      return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+    }
+
     function initKinshipSelectors() {
-      const dl = document.getElementById("kinPeopleList");
-      if (!dl || dl.options.length > 0) return;
+      if (_kinOptionsList.length > 0) return;
       const byStt = new Map(people.map(p => [p.stt, p]));
       people.forEach(p => {
-        const opt = document.createElement("option");
-        opt.value = `#${p.stt} ${p.ten} (${p.can} - ${p.doi})`;
-        dl.appendChild(opt);
+        const val = `#${p.stt} ${p.ten} (${p.can} - ${p.doi})`;
+        _kinOptionsList.push({
+          value: val,
+          title: `#${p.stt} ${p.ten}`,
+          sub: `👤 ${p.can} · ${p.doi}`,
+          norm: _kinNorm(`${p.stt} ${p.ten} ${p.can} ${p.doi}`)
+        });
       });
       if (typeof spouseBranches !== "undefined" && Array.isArray(spouseBranches)) {
         spouseBranches.forEach(sb => {
           const linked = byStt.get(sb.stt_lien_ket);
-          const opt = document.createElement("option");
-          opt.value = `${sb.ho_ten} — [PN#${sb.id}] (${sb.quan_he || "Nhánh phối ngẫu"} · gắn #${sb.stt_lien_ket} ${linked ? linked.ten : ""})`;
-          dl.appendChild(opt);
+          const val = `${sb.ho_ten} — [PN#${sb.id}] (${sb.quan_he || "Nhánh phối ngẫu"} · gắn #${sb.stt_lien_ket} ${linked ? linked.ten : ""})`;
+          _kinOptionsList.push({
+            value: val,
+            title: sb.ho_ten,
+            sub: `🌿 ${sb.quan_he || "Nhánh phối ngẫu"} · gắn #${sb.stt_lien_ket} ${linked ? linked.ten : ""}`,
+            norm: _kinNorm(`${sb.ho_ten} ${sb.quan_he || ""} ${sb.ten_phoi_ngau || ""} ${linked ? linked.ten : ""}`)
+          });
         });
       }
       people.forEach(p => {
@@ -17628,12 +17676,61 @@
         pn.split(";").map(s => s.trim()).filter(Boolean).forEach(seg => {
           const spName = seg.split("(")[0].replace(/^(Bà|Ông)\s*\d*\s*[:：]\s*/i, "").trim();
           if (!spName) return;
-          const opt = document.createElement("option");
-          opt.value = `${spName} — Vợ/Chồng #${p.stt} (${p.ten})`;
-          dl.appendChild(opt);
+          const val = `${spName} — Vợ/Chồng #${p.stt} (${p.ten})`;
+          _kinOptionsList.push({
+            value: val,
+            title: spName,
+            sub: `💍 Vợ/Chồng của #${p.stt} ${p.ten}`,
+            norm: _kinNorm(`${spName} ${p.ten} ${p.stt}`)
+          });
         });
       });
     }
+
+    function openKinDrop(which) {
+      initKinshipSelectors();
+      const inp = document.getElementById(which === "A" ? "kinInputA" : "kinInputB");
+      renderKinDrop(which, inp ? inp.value : "");
+    }
+
+    function renderKinDrop(which, query) {
+      initKinshipSelectors();
+      const drop = document.getElementById(which === "A" ? "kinDropA" : "kinDropB");
+      const other = document.getElementById(which === "A" ? "kinDropB" : "kinDropA");
+      if (other) other.classList.remove("open");
+      if (!drop) return;
+
+      const qN = _kinNorm(query);
+      const matches = qN
+        ? _kinOptionsList.filter(o => o.norm.includes(qN)).slice(0, 30)
+        : _kinOptionsList.slice(0, 25);
+
+      if (!matches.length) {
+        drop.innerHTML = `<div class="kin-drop-item" style="color:var(--text-muted); cursor:default;">Không tìm thấy tên phù hợp.</div>`;
+      } else {
+        drop.innerHTML = matches.map((o, idx) => `
+          <div class="kin-drop-item" data-val="${escapeHtml(o.value)}" onmousedown="selectKinOption('${which}', this.getAttribute('data-val'))">
+            <strong style="color:var(--primary);">${escapeHtml(o.title)}</strong>
+            <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(o.sub)}</div>
+          </div>
+        `).join("");
+      }
+      drop.classList.add("open");
+    }
+
+    function selectKinOption(which, val) {
+      const inp = document.getElementById(which === "A" ? "kinInputA" : "kinInputB");
+      const drop = document.getElementById(which === "A" ? "kinDropA" : "kinDropB");
+      if (inp) inp.value = val;
+      if (drop) drop.classList.remove("open");
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".kinship-grid")) {
+        document.getElementById("kinDropA")?.classList.remove("open");
+        document.getElementById("kinDropB")?.classList.remove("open");
+      }
+    });
 
     function parseKinInputPerson(rawVal) {
       const s = String(rawVal || "").trim();
