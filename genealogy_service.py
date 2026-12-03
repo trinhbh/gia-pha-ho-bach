@@ -432,7 +432,7 @@ def load_all_data(excel_path=EXCEL_PATH):
             sb_items = []
 
         gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records, spouse_branches=sb_items)
-        return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths}
+        return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths, "spouse_branches": sb_items}
 
     if not os.path.exists(excel_path):
         raise FileNotFoundError(f"Không tìm thấy file Excel tại {excel_path}")
@@ -461,7 +461,7 @@ def load_all_data(excel_path=EXCEL_PATH):
 
     gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records, spouse_branches=sb_items)
     wb.close()
-    return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths}
+    return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths, "spouse_branches": sb_items}
 
 
 def parse_allowed_cans(role_str: str):

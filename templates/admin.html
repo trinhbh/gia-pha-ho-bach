@@ -2271,6 +2271,15 @@
                 (!currentUser.allowed_nodes || currentUser.allowed_nodes.length === 0));
         }
 
+        function _cleanDeathPersonName(s) {
+            return String(s || "")
+                .replace(/^(cụ ông|cụ bà|liệt sỹ|ông|bà)\s+/i, "")
+                .replace(/^(bà\s*cả|bà\s*hai|bà\s*ba|bà\s*tư|bà\s*\d+)\s*[:：]\s*/i, "")
+                .replace(/\s*\(.*?\)\s*/g, " ")
+                .replace(/\s+/g, " ")
+                .trim().toLowerCase();
+        }
+
         function renderDeaths() {
             const fullAdmin = isFullAdmin();
             const btnAdd = document.getElementById("btnAddDeath");
@@ -2278,7 +2287,43 @@
             document.getElementById("deathsCountBadge").textContent = `${appData.raw_deaths.length} dòng`;
             const tbody = document.getElementById("deathsBody");
             tbody.innerHTML = "";
+
+            const peopleByClean = new Map();
+            (appData.people || []).forEach(p => {
+                const k = _cleanDeathPersonName(p.ho_ten);
+                if (k && !peopleByClean.has(k)) peopleByClean.set(k, p);
+            });
+            const sbByClean = new Map();
+            (appData.spouse_branches || []).forEach(sb => {
+                const k = _cleanDeathPersonName(sb.ho_ten);
+                if (k && !sbByClean.has(k)) sbByClean.set(k, sb);
+            });
+
             appData.raw_deaths.forEach(d => {
+                const cleanKey = _cleanDeathPersonName(d.ten);
+                const matchedPerson = peopleByClean.get(cleanKey);
+                const matchedSb = !matchedPerson ? sbByClean.get(cleanKey) : null;
+                let actionHtml = '<span style="font-size:0.78rem; color:var(--muted);">Chỉ xem</span>';
+
+                if (fullAdmin) {
+                    if (matchedPerson) {
+                        actionHtml = `
+                            <button class="btn btn-light btn-sm" title="Đã có trong nhánh chính — bấm để sửa tại Hồ sơ Nhân đinh" onclick="openPersonModal(${matchedPerson.stt})">👤 Sửa ở Nhân đinh</button>
+                            <button class="btn btn-danger btn-sm auth-only" title="Xóa dòng dư khỏi Bảng Kỵ Giỗ" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
+                        `;
+                    } else if (matchedSb) {
+                        actionHtml = `
+                            <button class="btn btn-light btn-sm" title="Đã có trong Nhánh Phối Ngẫu — bấm để sửa tại Nhánh PN" onclick="openSpouseBranchManager(${matchedSb.stt_lien_ket})">🌿 Sửa ở Nhánh PN</button>
+                            <button class="btn btn-danger btn-sm auth-only" title="Xóa dòng dư khỏi Bảng Kỵ Giỗ" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
+                        `;
+                    } else {
+                        actionHtml = `
+                            <button class="btn btn-blue btn-sm auth-only" onclick="openDeathModal(${d.row_idx})">✏️ Sửa</button>
+                            <button class="btn btn-danger btn-sm auth-only" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
+                        `;
+                    }
+                }
+
                 const tr = document.createElement("tr");
                 tr.innerHTML = `
                     <td><strong style="color:var(--primary);">${escapeHtml(d.ngay_str)}</strong></td>
@@ -2286,12 +2331,7 @@
                     <td><span class="badge">${escapeHtml(d.can)}</span></td>
                     <td>${escapeHtml(d.mo || "—")}</td>
                     <td style="font-size:0.84rem;">${escapeHtml(d.ghi || "—")}</td>
-                    <td>
-                        ${fullAdmin ? `
-                            <button class="btn btn-blue btn-sm auth-only" onclick="openDeathModal(${d.row_idx})">✏️ Sửa</button>
-                            <button class="btn btn-danger btn-sm auth-only" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
-                        ` : '<span style="font-size:0.78rem; color:var(--muted);">Chỉ xem</span>'}
-                    </td>
+                    <td style="white-space:nowrap;">${actionHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });
