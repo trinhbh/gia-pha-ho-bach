@@ -228,7 +228,7 @@ def _extract_husband_name(phoi_ngau: str) -> str:
     return s
 
 
-def _build_deaths_from_rows(indexed_gio_rows, records):
+def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
     raw_deaths = []
     gio_items = []
     seen_keys = set()
@@ -297,60 +297,111 @@ def _build_deaths_from_rows(indexed_gio_rows, records):
                         "ngay_str": date_display,
                     })
 
-    # Tự động quét phối ngẫu (ưu tiên ngày giỗ trước ngày mất)
-    for r in records:
-        pn = r.get("phoi_ngau", "")
-        if not pn:
-            continue
-        for part in pn.split(";"):
-            part = part.strip()
-            if not part:
+    # Quét ngày giỗ Vợ/Chồng trực tiếp từ nguồn gốc 'nhanh_phoi_ngau' (fallback sang phoi_ngau nếu chưa có sheet)
+    if spouse_branches:
+        by_stt = {r["stt"]: r for r in records}
+        for sb in spouse_branches:
+            if not _is_direct_spouse_relation(sb.get("quan_he", "")):
                 continue
-            lower = part.lower()
-            if not any(k in lower for k in ["mất", "giỗ"]):
+            raw_date = str(sb.get("ngay_gio") or "").strip()
+            if not raw_date:
+                nm_low = str(sb.get("nam_mat") or "").lower()
+                m_alt = re.search(r"([0-9]{1,2}\s*/\s*[0-9]{1,2})", nm_low)
+                if m_alt and "mất" in nm_low:
+                    raw_date = m_alt.group(1)
+            if not raw_date:
                 continue
-            date_match = re.search(r'giỗ\s*([0-9]{1,2}\s*/\s*[0-9]{1,2})\s*(?:âl|al)?', lower)
-            if not date_match:
-                date_match = re.search(r'giỗ\s*(?:ngày\s*)?([0-9]{1,2}\s*tháng\s*(?:[0-9]{1,2}|giêng|chạp))', lower)
-            if not date_match:
-                date_match = re.search(r'mất\s*([0-9]{1,2}\s*/\s*[0-9]{1,2})\s*(?:âl|al)?', lower)
-            if not date_match:
-                date_match = re.search(r'mất\s*(?:ngày\s*)?([0-9]{1,2}\s*tháng\s*(?:[0-9]{1,2}|giêng|chạp))', lower)
-            if not date_match:
-                continue
-            date_raw = date_match.group(1).replace(" ", "")
-            d_str, m_num = parse_lunar_date(date_raw)
+            d_str, m_num = parse_lunar_date(raw_date.replace(" ", ""))
             if not (d_str and m_num):
                 continue
-
-            clean_part = re.sub(r'^(Ông|Bà\s+\d*:|Bà\s+cả:|Bà\s+hai:|Bà\s+ba:|Bà\s+tư:)\s*', '', part, flags=re.IGNORECASE).strip()
-            name = clean_part.split("(")[0].split(",")[0].strip()
-            name = re.sub(r'\s+(?:sinh|mất|thọ|giỗ|quê|người)\b.*$', '', name, flags=re.IGNORECASE).strip()
+            name = str(sb.get("ho_ten") or "").strip()
+            name = re.sub(r"^(Ông|Bà\s*\d*|Bà\s+cả|Bà\s+hai|Bà\s+ba|Bà\s+tư|Chồng|Vợ)\s*[:：]\s*", "", name, flags=re.IGNORECASE).strip()
             name_clean = clean_person_name(name)
-            name_core = re.sub(r'\(.*?\)', '', name_clean).strip()
+            name_core = re.sub(r"\(.*?\)", "", name_clean).strip()
+            if not name or (d_str, m_num, name_clean) in seen_keys or (d_str, m_num, name_core) in seen_keys:
+                continue
+            seen_keys.add((d_str, m_num, name_clean))
+            seen_keys.add((d_str, m_num, name_core))
+            r = by_stt.get(sb.get("stt_lien_ket"))
+            is_female_person = r and (r.get("gioi_tinh") or "").strip().lower() == "nữ"
+            is_elder = r and any(f"Đời {i}" in r["doi"] for i in range(1, 7))
+            if is_female_person:
+                title = f"Cụ ông {name}" if is_elder else f"Ông {name}"
+                rel_note = f"Chồng bà {r['ho_ten']}"
+            else:
+                title = f"Cụ bà {name}" if is_elder else f"Bà {name}"
+                rel_note = f"Vợ ông {r['ho_ten']}" if r else "Phối ngẫu"
+            can_doi = f"{r['can']} - {r['doi']}".strip(" -") if r else "Nhánh Phối Ngẫu"
+            date_display = f"{d_str} {MONTH_VIETNAMESE.get(m_num, f'tháng {m_num}')}"
+            note_parts = [x for x in [
+                f"Mất: {sb['nam_mat']}" if sb.get("nam_mat") else "",
+                sb.get("ghi_chu") or "",
+                rel_note,
+            ] if x]
+            gio_items.append({
+                "thang": m_num,
+                "ngay": d_str,
+                "ten": title,
+                "can": can_doi,
+                "mo": sb.get("mo_phan") or "",
+                "ghi": " • ".join(note_parts),
+                "ngay_str": date_display,
+            })
+    else:
+        # Fallback cho dữ liệu cũ chưa khởi tạo sheet nhanh_phoi_ngau
+        for r in records:
+            pn = r.get("phoi_ngau", "")
+            if not pn:
+                continue
+            for part in pn.split(";"):
+                part = part.strip()
+                if not part:
+                    continue
+                lower = part.lower()
+                if not any(k in lower for k in ["mất", "giỗ"]):
+                    continue
+                date_match = re.search(r'giỗ\s*([0-9]{1,2}\s*/\s*[0-9]{1,2})\s*(?:âl|al)?', lower)
+                if not date_match:
+                    date_match = re.search(r'giỗ\s*(?:ngày\s*)?([0-9]{1,2}\s*tháng\s*(?:[0-9]{1,2}|giêng|chạp))', lower)
+                if not date_match:
+                    date_match = re.search(r'mất\s*([0-9]{1,2}\s*/\s*[0-9]{1,2})\s*(?:âl|al)?', lower)
+                if not date_match:
+                    date_match = re.search(r'mất\s*(?:ngày\s*)?([0-9]{1,2}\s*tháng\s*(?:[0-9]{1,2}|giêng|chạp))', lower)
+                if not date_match:
+                    continue
+                date_raw = date_match.group(1).replace(" ", "")
+                d_str, m_num = parse_lunar_date(date_raw)
+                if not (d_str and m_num):
+                    continue
 
-            if name and (d_str, m_num, name_clean) not in seen_keys and (d_str, m_num, name_core) not in seen_keys:
-                seen_keys.add((d_str, m_num, name_clean))
-                seen_keys.add((d_str, m_num, name_core))
-                is_female_person = (r.get("gioi_tinh") or "").strip().lower() == "nữ"
-                is_elder = any(f"Đời {i}" in r["doi"] for i in range(1, 7))
-                if is_female_person:
-                    title = f"Cụ ông {name}" if is_elder else f"Ông {name}"
-                    rel_note = f"Chồng bà {r['ho_ten']}"
-                else:
-                    title = f"Cụ bà {name}" if is_elder else f"Bà {name}"
-                    rel_note = f"Vợ ông {r['ho_ten']}"
-                can_doi = f"{r['can']} - {r['doi']}".strip(" -")
-                date_display = f"{d_str} {MONTH_VIETNAMESE.get(m_num, f'tháng {m_num}')}"
-                gio_items.append({
-                    "thang": m_num,
-                    "ngay": d_str,
-                    "ten": title,
-                    "can": can_doi,
-                    "mo": "",
-                    "ghi": f"{part}. {rel_note}",
-                    "ngay_str": date_display,
-                })
+                clean_part = re.sub(r'^(Ông|Bà\s+\d*:|Bà\s+cả:|Bà\s+hai:|Bà\s+ba:|Bà\s+tư:)\s*', '', part, flags=re.IGNORECASE).strip()
+                name = clean_part.split("(")[0].split(",")[0].strip()
+                name = re.sub(r'\s+(?:sinh|mất|thọ|giỗ|quê|người)\b.*$', '', name, flags=re.IGNORECASE).strip()
+                name_clean = clean_person_name(name)
+                name_core = re.sub(r'\(.*?\)', '', name_clean).strip()
+
+                if name and (d_str, m_num, name_clean) not in seen_keys and (d_str, m_num, name_core) not in seen_keys:
+                    seen_keys.add((d_str, m_num, name_clean))
+                    seen_keys.add((d_str, m_num, name_core))
+                    is_female_person = (r.get("gioi_tinh") or "").strip().lower() == "nữ"
+                    is_elder = any(f"Đời {i}" in r["doi"] for i in range(1, 7))
+                    if is_female_person:
+                        title = f"Cụ ông {name}" if is_elder else f"Ông {name}"
+                        rel_note = f"Chồng bà {r['ho_ten']}"
+                    else:
+                        title = f"Cụ bà {name}" if is_elder else f"Bà {name}"
+                        rel_note = f"Vợ ông {r['ho_ten']}"
+                    can_doi = f"{r['can']} - {r['doi']}".strip(" -")
+                    date_display = f"{d_str} {MONTH_VIETNAMESE.get(m_num, f'tháng {m_num}')}"
+                    gio_items.append({
+                        "thang": m_num,
+                        "ngay": d_str,
+                        "ten": title,
+                        "can": can_doi,
+                        "mo": "",
+                        "ghi": f"{part}. {rel_note}",
+                        "ngay_str": date_display,
+                    })
 
     gio_items.sort(key=lambda x: (x["thang"], int(x["ngay"])))
     return gio_items, raw_deaths
@@ -373,7 +424,14 @@ def load_all_data(excel_path=EXCEL_PATH):
         except Exception:
             indexed_gio = []
 
-        gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records)
+        sb_items = []
+        try:
+            ws_sb = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
+            sb_items = _parse_spouse_branch_rows(ws_sb.get_all_values())
+        except Exception:
+            sb_items = []
+
+        gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records, spouse_branches=sb_items)
         return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths}
 
     if not os.path.exists(excel_path):
@@ -395,7 +453,13 @@ def load_all_data(excel_path=EXCEL_PATH):
             for r in range(5, ws_gio.max_row + 1)
         ]
 
-    gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records)
+    sb_items = []
+    if SPOUSE_BRANCH_SHEET_NAME in wb.sheetnames:
+        ws_sb = wb[SPOUSE_BRANCH_SHEET_NAME]
+        sb_rows = [[ws_sb.cell(r, c).value for c in range(1, len(SPOUSE_BRANCH_HEADERS) + 1)] for r in range(1, ws_sb.max_row + 1)]
+        sb_items = _parse_spouse_branch_rows(sb_rows)
+
+    gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records, spouse_branches=sb_items)
     wb.close()
     return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths}
 

@@ -20214,6 +20214,8 @@
       if (includeSpouse && Array.isArray(spouseBranches)) {
         const pByStt = new Map(people.map(p => [p.stt, p]));
         spouseBranches.forEach(sb => {
+          const isDirectSp = /^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*\/\s*chồng)$/i.test(String(sb.quan_he || "").trim());
+          if (isDirectSp) return;
           const rawGio = (sb.ngay_gio || "").trim();
           if (!rawGio) return;
           const m = rawGio.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})/);
@@ -22127,21 +22129,6 @@
           });
         });
       }
-      people.forEach(p => {
-        const pn = (p.phoi_ngau || "").trim();
-        if (!pn) return;
-        pn.split(";").map(s => s.trim()).filter(Boolean).forEach(seg => {
-          const spName = seg.split("(")[0].replace(/^(Bà|Ông)\s*\d*\s*[:：]\s*/i, "").trim();
-          if (!spName) return;
-          const val = `${spName} — Vợ/Chồng #${p.stt} (${p.ten})`;
-          _kinOptionsList.push({
-            value: val,
-            title: spName,
-            sub: `💍 Vợ/Chồng của #${p.stt} ${p.ten}`,
-            norm: _kinNorm(`${spName} ${p.ten} ${p.stt}`)
-          });
-        });
-      });
     }
 
     function openKinDrop(which) {
@@ -22229,17 +22216,6 @@
         const sbMatch = spouseBranches.find(x => x.ho_ten.toLowerCase() === q || normKin(x.ho_ten) === qN)
           || spouseBranches.find(x => x.ho_ten.toLowerCase().includes(q) || normKin(x.ho_ten).includes(qN));
         if (sbMatch) return { type: "sb", sb: sbMatch, linked: byStt.get(sbMatch.stt_lien_ket) || null, label: sbMatch.ho_ten };
-      }
-
-      for (const p of people) {
-        const pn = (p.phoi_ngau || "").trim();
-        if (!pn) continue;
-        for (const seg of pn.split(";").map(x => x.trim()).filter(Boolean)) {
-          const spName = seg.split("(")[0].replace(/^(Bà|Ông)\s*\d*\s*[:：]\s*/i, "").trim();
-          if (spName && (spName.toLowerCase().includes(q) || normKin(spName).includes(qN))) {
-            return { type: "spouse", name: spName, linked: p, label: spName };
-          }
-        }
       }
       return null;
     }
