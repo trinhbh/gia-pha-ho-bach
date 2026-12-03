@@ -110,6 +110,16 @@ def require_editor(request: Request) -> dict:
     return user
 
 
+def require_super_admin(request: Request) -> dict:
+    user = require_editor(request)
+    if _is_scoped_user(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Chỉ tài khoản Admin toàn quyền mới được chỉnh sửa Bảng Kỵ Giỗ gốc.",
+        )
+    return user
+
+
 def _is_scoped_user(user: dict) -> bool:
     return bool(user.get("allowed_cans") or user.get("allowed_nodes"))
 
@@ -355,9 +365,10 @@ def remove_spouse_branch_member(member_id: int, user: dict = Depends(require_edi
 
 
 @app.post("/api/deaths")
-def create_death(payload: DeathPayload, user: dict = Depends(require_editor)):
+def create_death(payload: DeathPayload, user: dict = Depends(require_super_admin)):
     try:
         row_idx = svc.add_death(payload.model_dump())
+        svc.append_audit_log(user["email"], "Thêm ngày giỗ", f"{payload.ten}", f"{payload.ngay_str}")
         _sync_viewer()
         return {"status": "ok", "row_idx": row_idx, "message": f"Đã thêm ngày giỗ '{payload.ten}'."}
     except ValueError as exc:
@@ -367,9 +378,10 @@ def create_death(payload: DeathPayload, user: dict = Depends(require_editor)):
 
 
 @app.put("/api/deaths/{row_idx}")
-def edit_death(row_idx: int, payload: DeathPayload, user: dict = Depends(require_editor)):
+def edit_death(row_idx: int, payload: DeathPayload, user: dict = Depends(require_super_admin)):
     try:
         svc.update_death(row_idx, payload.model_dump())
+        svc.append_audit_log(user["email"], "Sửa ngày giỗ", f"Dòng {row_idx} · {payload.ten}", f"{payload.ngay_str}")
         _sync_viewer()
         return {"status": "ok", "message": f"Đã cập nhật ngày giỗ '{payload.ten}'."}
     except ValueError as exc:
@@ -379,7 +391,7 @@ def edit_death(row_idx: int, payload: DeathPayload, user: dict = Depends(require
 
 
 @app.delete("/api/deaths/{row_idx}")
-def remove_death(row_idx: int, user: dict = Depends(require_editor)):
+def remove_death(row_idx: int, user: dict = Depends(require_super_admin)):
     try:
         svc.delete_death(row_idx)
         svc.append_audit_log(user["email"], "Xóa ngày giỗ", f"Dòng {row_idx}", "")

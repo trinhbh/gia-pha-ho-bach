@@ -488,7 +488,10 @@
                         <strong style="color: var(--primary);">Danh sách Bảng Kỵ Giỗ gốc trong Excel</strong>
                         <span id="deathsCountBadge" class="badge" style="margin-left: 8px;">0 dòng</span>
                     </div>
-                    <button class="btn btn-primary auth-only" onclick="openDeathModal()">➕ Thêm Ngày Giỗ</button>
+                    <button id="btnAddDeath" class="btn btn-primary auth-only" style="display:none;" onclick="openDeathModal()">➕ Thêm Ngày Giỗ</button>
+                </div>
+                <div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:10px 14px; font-size:0.86rem; margin-bottom:14px;">
+                    🛡️ <strong>Bảo vệ dữ liệu thống nhất:</strong> Ngày giỗ của con cháu &amp; vợ/chồng được tự động tổng hợp từ <b>Hồ sơ Nhân đinh</b> và <b>🌿 Nhánh Phối Ngẫu</b>. Bảng dưới đây chỉ để đối chiếu dữ liệu gốc (chỉ <b>Admin toàn quyền</b> mới có quyền chỉnh sửa ngoại lệ).
                 </div>
                 <div class="table-wrap">
                     <table>
@@ -2262,7 +2265,16 @@
             if (_sbCurrentPerson) _syncOpenPersonModalPhoiNgau(_sbCurrentPerson.stt);
         }
 
+        function isFullAdmin() {
+            return Boolean(currentUser && currentUser.can_edit &&
+                (!currentUser.allowed_cans || currentUser.allowed_cans.length === 0) &&
+                (!currentUser.allowed_nodes || currentUser.allowed_nodes.length === 0));
+        }
+
         function renderDeaths() {
+            const fullAdmin = isFullAdmin();
+            const btnAdd = document.getElementById("btnAddDeath");
+            if (btnAdd) btnAdd.style.display = fullAdmin ? "inline-flex" : "none";
             document.getElementById("deathsCountBadge").textContent = `${appData.raw_deaths.length} dòng`;
             const tbody = document.getElementById("deathsBody");
             tbody.innerHTML = "";
@@ -2275,8 +2287,10 @@
                     <td>${escapeHtml(d.mo || "—")}</td>
                     <td style="font-size:0.84rem;">${escapeHtml(d.ghi || "—")}</td>
                     <td>
-                        <button class="btn btn-blue btn-sm auth-only" onclick="openDeathModal(${d.row_idx})">✏️ Sửa</button>
-                        <button class="btn btn-danger btn-sm auth-only" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
+                        ${fullAdmin ? `
+                            <button class="btn btn-blue btn-sm auth-only" onclick="openDeathModal(${d.row_idx})">✏️ Sửa</button>
+                            <button class="btn btn-danger btn-sm auth-only" onclick="deleteDeath(${d.row_idx}, '${escapeHtml(d.ten)}')">🗑️</button>
+                        ` : '<span style="font-size:0.78rem; color:var(--muted);">Chỉ xem</span>'}
                     </td>
                 `;
                 tbody.appendChild(tr);
