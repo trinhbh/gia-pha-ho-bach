@@ -1012,8 +1012,9 @@
                     </div>
                     <div class="form-group full" id="qc_other_parent_group">
                         <label id="qc_other_parent_label">Thân mẫu (Mẹ)</label>
-                        <select id="qc_spouse_select" style="display:none; margin-bottom:6px;" onchange="onQuickSpouseSelect()"></select>
-                        <input type="text" id="qc_other_parent_input" placeholder="Nhập hoặc chọn tên Mẹ / Cha còn lại">
+                        <select id="qc_spouse_select" style="margin-bottom:6px;" onchange="onQuickSpouseSelect()"></select>
+                        <input type="text" id="qc_other_parent_input" readonly placeholder="Tự động lấy theo Phối ngẫu đã chọn" style="background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                        <small class="field-hint">Chọn từ danh sách Phối ngẫu ở trên (hạn chế nhập tay sai lệch dữ liệu).</small>
                     </div>
                     <div class="form-group">
                         <label>Giới tính</label>
@@ -1793,7 +1794,18 @@
 
         function onQuickSpouseSelect() {
             const val = document.getElementById("qc_spouse_select").value;
-            document.getElementById("qc_other_parent_input").value = val;
+            const inp = document.getElementById("qc_other_parent_input");
+            if (val === "__CUSTOM__") {
+                inp.readOnly = false;
+                inp.style.backgroundColor = "#ffffff";
+                inp.style.cursor = "text";
+                inp.focus();
+            } else {
+                inp.readOnly = true;
+                inp.style.backgroundColor = "#f3f4f6";
+                inp.style.cursor = "not-allowed";
+                inp.value = val;
+            }
         }
 
         function openQuickChildModal(parentStt) {
@@ -1815,25 +1827,27 @@
             `;
 
             document.getElementById("qc_other_parent_label").textContent = isFemale
-                ? "Thân phụ (Cha) — chọn chồng nếu có nhiều người"
-                : "Thân mẫu (Mẹ) — chọn vợ nếu có nhiều người";
+                ? "Thân phụ (Cha) — chọn từ danh sách Phối ngẫu"
+                : "Thân mẫu (Mẹ) — chọn từ danh sách Phối ngẫu";
 
             const sel = document.getElementById("qc_spouse_select");
             const inp = document.getElementById("qc_other_parent_input");
-            if (spouses.length > 1) {
-                sel.innerHTML = "";
-                spouses.forEach((sp, idx) => {
-                    const opt = document.createElement("option");
-                    opt.value = sp;
-                    opt.textContent = `${isFemale ? "Chồng" : "Bà"} ${idx + 1}: ${sp}`;
-                    sel.appendChild(opt);
-                });
-                sel.style.display = "block";
-                sel.value = firstSpouse;
-            } else {
-                sel.style.display = "none";
-                sel.innerHTML = "";
-            }
+            sel.innerHTML = `<option value="">— ${spouses.length ? "Không chọn" : "Chưa ghi phối ngẫu"} —</option>`;
+            spouses.forEach((sp, idx) => {
+                const opt = document.createElement("option");
+                opt.value = sp;
+                opt.textContent = spouses.length > 1 ? `${isFemale ? "Chồng" : "Bà"} ${idx + 1}: ${sp}` : sp;
+                sel.appendChild(opt);
+            });
+            const customOpt = document.createElement("option");
+            customOpt.value = "__CUSTOM__";
+            customOpt.textContent = "✏️ Nhập tay khác...";
+            sel.appendChild(customOpt);
+            sel.style.display = "block";
+            sel.value = firstSpouse;
+            inp.readOnly = true;
+            inp.style.backgroundColor = "#f3f4f6";
+            inp.style.cursor = "not-allowed";
             inp.value = firstSpouse;
 
             document.getElementById("qc_thu_tu").value = existingKids + 1;
