@@ -17618,7 +17618,7 @@
         spouseBranches.forEach(sb => {
           const linked = byStt.get(sb.stt_lien_ket);
           const opt = document.createElement("option");
-          opt.value = `[PN#${sb.id}] ${sb.ho_ten} (${sb.quan_he || "Nhánh phối ngẫu"} · gắn #${sb.stt_lien_ket} ${linked ? linked.ten : ""})`;
+          opt.value = `${sb.ho_ten} — [PN#${sb.id}] (${sb.quan_he || "Nhánh phối ngẫu"} · gắn #${sb.stt_lien_ket} ${linked ? linked.ten : ""})`;
           dl.appendChild(opt);
         });
       }
@@ -17629,7 +17629,7 @@
           const spName = seg.split("(")[0].replace(/^(Bà|Ông)\s*\d*\s*[:：]\s*/i, "").trim();
           if (!spName) return;
           const opt = document.createElement("option");
-          opt.value = `[Vợ/Chồng #${p.stt}] ${spName} (Phối ngẫu của ${p.ten})`;
+          opt.value = `${spName} — Vợ/Chồng #${p.stt} (${p.ten})`;
           dl.appendChild(opt);
         });
       });
@@ -17639,11 +17639,18 @@
       const s = String(rawVal || "").trim();
       if (!s) return null;
       const byStt = new Map(people.map(p => [p.stt, p]));
+      const normKin = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
 
-      const mSb = s.match(/^\[PN#(\d+)\]/i);
+      const mSb = s.match(/\[PN#(\d+)\]/i);
       if (mSb && typeof spouseBranches !== "undefined") {
         const sb = spouseBranches.find(x => x.id === parseInt(mSb[1], 10));
         if (sb) return { type: "sb", sb, linked: byStt.get(sb.stt_lien_ket) || null, label: sb.ho_ten };
+      }
+
+      const mSpNew = s.match(/^(.+?)\s*—\s*Vợ\/Chồng #(\d+)/i);
+      if (mSpNew) {
+        const linked = byStt.get(parseInt(mSpNew[2], 10));
+        if (linked) return { type: "spouse", name: mSpNew[1].trim(), linked, label: mSpNew[1].trim() };
       }
 
       const mSp = s.match(/^\[Vợ\/Chồng #(\d+)\]\s*([^()]+)/i);
@@ -17659,11 +17666,14 @@
       }
 
       const q = s.toLowerCase();
-      const pMatch = people.find(p => p.ten.toLowerCase() === q) || people.find(p => p.ten.toLowerCase().includes(q));
+      const qN = normKin(s);
+      const pMatch = people.find(p => p.ten.toLowerCase() === q || normKin(p.ten) === qN)
+        || people.find(p => p.ten.toLowerCase().includes(q) || normKin(p.ten).includes(qN));
       if (pMatch) return { type: "person", person: pMatch, linked: pMatch, label: pMatch.ten };
 
       if (typeof spouseBranches !== "undefined") {
-        const sbMatch = spouseBranches.find(x => x.ho_ten.toLowerCase() === q) || spouseBranches.find(x => x.ho_ten.toLowerCase().includes(q));
+        const sbMatch = spouseBranches.find(x => x.ho_ten.toLowerCase() === q || normKin(x.ho_ten) === qN)
+          || spouseBranches.find(x => x.ho_ten.toLowerCase().includes(q) || normKin(x.ho_ten).includes(qN));
         if (sbMatch) return { type: "sb", sb: sbMatch, linked: byStt.get(sbMatch.stt_lien_ket) || null, label: sbMatch.ho_ten };
       }
 
@@ -17672,7 +17682,7 @@
         if (!pn) continue;
         for (const seg of pn.split(";").map(x => x.trim()).filter(Boolean)) {
           const spName = seg.split("(")[0].replace(/^(Bà|Ông)\s*\d*\s*[:：]\s*/i, "").trim();
-          if (spName && spName.toLowerCase().includes(q)) {
+          if (spName && (spName.toLowerCase().includes(q) || normKin(spName).includes(qN))) {
             return { type: "spouse", name: spName, linked: p, label: spName };
           }
         }
