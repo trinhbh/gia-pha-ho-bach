@@ -1908,10 +1908,16 @@
           <h2>📅 Lịch Kỵ Giỗ Tổ Tiên (Theo 12 Tháng Âm Lịch)</h2>
           <span style="color: var(--secondary); font-weight: bold;">Tổng cộng 98 Ngày Giỗ</span>
         </div>
-        <p style="margin-bottom: 20px; color: var(--text-muted);">
-          Bảng tra cứu ngày kỵ nhật (ngày giỗ Âm lịch) và nơi an táng của các bậc Tiền nhân để con cháu muôn đời nhớ
-          ngày phụng tự, khói hương chu toàn:
-        </p>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom: 16px;">
+          <p style="margin: 0; color: var(--text-muted); flex:1; min-width:240px;">
+            Bảng tra cứu ngày kỵ nhật (ngày giỗ Âm lịch) và nơi an táng của các bậc Tiền nhân để con cháu muôn đời nhớ
+            ngày phụng tự, khói hương chu toàn:
+          </p>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.86rem; font-weight:600; color:var(--primary); background:#f0fdf4; border:1px solid #bbf7d0; padding:6px 12px; border-radius:8px; cursor:pointer;">
+            <input type="checkbox" id="calIncludeSpouseBranch" onchange="renderCalendar()">
+            🌿 Hiện thêm giỗ bên ngoại / nhà vợ-chồng
+          </label>
+        </div>
 
         <div id="upcomingDeathBanner"></div>
 
@@ -2144,6 +2150,21 @@
       </div>
       <div class="modal-footer-sticky">
         <button type="button" class="btn-modal-close-bottom" onclick="closeStatsDetailModal()">✕ Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL XEM NHÁNH PHÍA NGƯỜI PHỐI NGẪU -->
+  <div id="spouseBranchViewModal" class="modal" style="z-index: 1250;" onclick="closeSpouseBranchViewModal(event)">
+    <div class="modal-content modal-content-wide" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeSpouseBranchViewModal()" title="Đóng">&times;</button>
+      <div style="border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 14px;">
+        <h3 id="sbViewTitle" style="color: #0f766e; margin: 0; font-size: 1.15rem;">🌿 Nhánh Phía Người Phối Ngẫu</h3>
+        <div id="sbViewSubtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;"></div>
+      </div>
+      <div id="sbViewBody" style="max-height: 65vh; overflow-y: auto;"></div>
+      <div class="modal-footer-sticky">
+        <button type="button" class="btn-modal-close-bottom" onclick="closeSpouseBranchViewModal()">✕ Đóng</button>
       </div>
     </div>
   </div>
@@ -15839,6 +15860,7 @@
     "ghi": "Con cả Cụ Truyện • Mộ: Núi Khe xứ"
   }
 ];
+    const spouseBranches = [];
 
     // RENDER DANH SÁCH BẢNG
     function renderTable(list) {
@@ -16070,8 +16092,37 @@
         "Tháng Chín (9)", "Tháng Mười (10)", "Tháng Mười Một (11)", "Tháng Chạp (12)"
       ];
 
+      const includeSpouse = Boolean(document.getElementById("calIncludeSpouseBranch")?.checked);
+      const extraSpouseDeaths = [];
+      if (includeSpouse && Array.isArray(spouseBranches)) {
+        const pByStt = new Map(people.map(p => [p.stt, p]));
+        spouseBranches.forEach(sb => {
+          const rawGio = (sb.ngay_gio || "").trim();
+          if (!rawGio) return;
+          const m = rawGio.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})/);
+          if (!m) return;
+          const dNum = parseInt(m[1], 10);
+          const mNum = parseInt(m[2], 10);
+          if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return;
+          const linked = pByStt.get(sb.stt_lien_ket);
+          extraSpouseDeaths.push({
+            thang: mNum,
+            ngay: String(dNum).padStart(2, "0"),
+            ten: sb.ho_ten,
+            can: `🌿 Bên ngoại (${sb.quan_he || "Nhà vợ/chồng"})`,
+            ngay_gio: rawGio,
+            ngay_mat: "",
+            nam_mat: sb.nam_mat || "",
+            ghi: `${sb.ten_phoi_ngau ? `Nhánh ${sb.ten_phoi_ngau} · ` : ""}${linked ? `Gắn với ${linked.ten}` : ""}${sb.mo_phan ? ` • Mộ: ${sb.mo_phan}` : ""}`
+          });
+        });
+      }
+
       for (let m = 1; m <= 12; m++) {
-        const items = deathDays.filter(d => d.thang === m);
+        const items = [
+          ...deathDays.filter(d => d.thang === m),
+          ...extraSpouseDeaths.filter(d => d.thang === m)
+        ].sort((a, b) => parseInt(a.ngay, 10) - parseInt(b.ngay, 10));
         if (items.length === 0) continue;
 
         const card = document.createElement("div");
@@ -16170,6 +16221,11 @@
                     <div style="background: #f7fafc; padding: 8px 12px; border-radius: 6px; margin-top: 4px; border: 1px solid var(--border);">
                         ${escapeHtml(p.phoi_ngau || "Không ghi chép / Chưa lập gia thất")}
                     </div>
+                    ${(() => {
+                      const sbList = (typeof spouseBranches !== "undefined" ? spouseBranches : []).filter(x => x.stt_lien_ket === p.stt);
+                      if (!sbList.length) return "";
+                      return `<div style="margin-top:8px;"><button type="button" class="branch-action-btn" style="background:#f0fdf4; border-color:#86efac; color:#15803d; padding:6px 12px;" onclick="openSpouseBranchViewModal(${p.stt})">🌿 Xem nhánh nhà vợ/chồng (${sbList.length} người)</button></div>`;
+                    })()}
                 </div>
                 <div style="font-size: 0.92rem;">
                     <strong>Tiểu sử, công trạng & Hậu duệ (Theo văn bản gốc):</strong>
@@ -16179,6 +16235,79 @@
                 </div>
             `;
       document.getElementById("personModal").classList.add("active");
+    }
+
+    function openSpouseBranchViewModal(stt) {
+      const p = people.find(x => x.stt === Number(stt));
+      const list = (typeof spouseBranches !== "undefined" ? spouseBranches : []).filter(x => x.stt_lien_ket === Number(stt));
+      const titleEl = document.getElementById("sbViewTitle");
+      const subEl = document.getElementById("sbViewSubtitle");
+      const bodyEl = document.getElementById("sbViewBody");
+      if (!titleEl || !subEl || !bodyEl) return;
+
+      titleEl.textContent = `🌿 Nhánh Phía Người Phối Ngẫu — ${p ? p.ten : "#" + stt}`;
+      subEl.textContent = p && p.phoi_ngau ? `Phối ngẫu: ${p.phoi_ngau}` : `Có ${list.length} thành viên liên kết`;
+
+      if (!list.length) {
+        bodyEl.innerHTML = `<p style="color:var(--text-muted);">Chưa có dữ liệu nhánh phía người phối ngẫu.</p>`;
+      } else {
+        const groups = new Map();
+        list.forEach(item => {
+          const gKey = (item.ten_phoi_ngau || "Nhánh nhà vợ / nhà chồng").trim();
+          if (!groups.has(gKey)) groups.set(gKey, []);
+          groups.get(gKey).push(item);
+        });
+
+        let html = "";
+        groups.forEach((items, gName) => {
+          const ids = new Set(items.map(x => x.id));
+          const childrenMap = new Map();
+          items.forEach(x => {
+            const pid = ids.has(x.id_cha_ngoai) ? x.id_cha_ngoai : 0;
+            if (!childrenMap.has(pid)) childrenMap.set(pid, []);
+            childrenMap.get(pid).push(x);
+          });
+
+          const renderSubTree = (pid, depth) => {
+            const nodes = childrenMap.get(pid) || [];
+            if (!nodes.length) return "";
+            return `<ul style="list-style:none; padding-left:${depth === 0 ? 0 : 20}px; margin:6px 0; border-left:${depth === 0 ? "none" : "2px solid #cbd5e1"};">` +
+              nodes.map(n => {
+                const life = [n.nam_sinh ? `Sinh: ${n.nam_sinh}` : "", n.nam_mat ? `Mất: ${n.nam_mat}` : "", n.ngay_gio ? `Giỗ: ${n.ngay_gio}` : ""].filter(Boolean).join(" · ");
+                const extra = [n.mo_phan ? `Mộ: ${n.mo_phan}` : "", n.dia_chi ? `Nơi ở: ${n.dia_chi}` : "", n.sdt ? `SĐT: ${n.sdt}` : ""].filter(Boolean).join(" · ");
+                return `
+                  <li style="margin:8px 0; padding:10px 12px; background:${depth === 0 ? "#f0fdf4" : "#f8fafc"}; border:1px solid ${depth === 0 ? "#bbf7d0" : "#e2e8f0"}; border-radius:8px;">
+                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                      <div>
+                        <strong style="color:#0f766e; font-size:0.96rem;">${escapeHtml(n.ho_ten)}</strong>
+                        <span style="font-size:0.78rem; color:#475569; margin-left:6px;">(${escapeHtml(n.gioi_tinh || "Nam")}${n.quan_he ? ` · ${escapeHtml(n.quan_he)}` : ""})</span>
+                      </div>
+                    </div>
+                    ${life ? `<div style="font-size:0.82rem; color:#334155; margin-top:4px;">🕯️ ${escapeHtml(life)}</div>` : ""}
+                    ${extra ? `<div style="font-size:0.8rem; color:#64748b; margin-top:2px;">📍 ${escapeHtml(extra)}</div>` : ""}
+                    ${n.ghi_chu ? `<div style="font-size:0.8rem; color:#475569; margin-top:4px; font-style:italic;">${escapeHtml(n.ghi_chu)}</div>` : ""}
+                    ${renderSubTree(n.id, depth + 1)}
+                  </li>
+                `;
+              }).join("") + `</ul>`;
+          };
+
+          html += `
+            <div style="margin-bottom:18px;">
+              <h4 style="color:var(--primary); margin:0 0 8px 0; font-size:0.98rem;">🌿 Phối ngẫu cầu nối: ${escapeHtml(gName)} (${items.length} người)</h4>
+              ${renderSubTree(0, 0)}
+            </div>
+          `;
+        });
+        bodyEl.innerHTML = html;
+      }
+      document.getElementById("spouseBranchViewModal").classList.add("active");
+    }
+
+    function closeSpouseBranchViewModal(e) {
+      if (e && e.target && e.target.id !== "spouseBranchViewModal") return;
+      const m = document.getElementById("spouseBranchViewModal");
+      if (m) m.classList.remove("active");
     }
 
     function closeModal(e) {

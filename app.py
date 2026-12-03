@@ -278,6 +278,81 @@ def remove_person(stt: int, force: bool = Query(False), user: dict = Depends(req
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+class SpouseBranchPayload(BaseModel):
+    stt_lien_ket: int
+    ten_phoi_ngau: Optional[str] = ""
+    quan_he: Optional[str] = ""
+    ho_ten: str
+    gioi_tinh: Optional[str] = "Nam"
+    id_cha_ngoai: Optional[int] = 0
+    nam_sinh: Optional[str] = ""
+    nam_mat: Optional[str] = ""
+    ngay_gio: Optional[str] = ""
+    mo_phan: Optional[str] = ""
+    sdt: Optional[str] = ""
+    dia_chi: Optional[str] = ""
+    ghi_chu: Optional[str] = ""
+
+
+@app.get("/api/spouse-branches")
+def get_spouse_branches(stt_lien_ket: Optional[int] = Query(None)):
+    try:
+        items = svc.load_spouse_branches(stt_lien_ket=stt_lien_ket)
+        return {"items": items}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/spouse-branches")
+def create_spouse_branch_member(payload: SpouseBranchPayload, user: dict = Depends(require_editor)):
+    _require_node_permission(user, target_stt=payload.stt_lien_ket)
+    try:
+        item = svc.add_spouse_branch_member(payload.model_dump())
+        svc.append_audit_log(user["email"], "Thêm nhánh phối ngẫu", f"#{payload.stt_lien_ket} · {payload.ho_ten}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
+        _sync_viewer()
+        return {"status": "ok", "item": item, "message": f"Đã thêm '{payload.ho_ten}' vào nhánh phối ngẫu."}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.put("/api/spouse-branches/{member_id}")
+def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, user: dict = Depends(require_editor)):
+    existing = next((x for x in svc.load_spouse_branches() if x["id"] == member_id), None)
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+    _require_node_permission(user, target_stt=existing["stt_lien_ket"])
+    try:
+        item = svc.update_spouse_branch_member(member_id, payload.model_dump())
+        svc.append_audit_log(user["email"], "Sửa nhánh phối ngẫu", f"ID {member_id} · {payload.ho_ten}", f"#{existing['stt_lien_ket']}")
+        _sync_viewer()
+        return {"status": "ok", "item": item, "message": f"Đã cập nhật '{payload.ho_ten}'."}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.delete("/api/spouse-branches/{member_id}")
+def remove_spouse_branch_member(member_id: int, user: dict = Depends(require_editor)):
+    existing = next((x for x in svc.load_spouse_branches() if x["id"] == member_id), None)
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+    _require_node_permission(user, target_stt=existing["stt_lien_ket"])
+    try:
+        svc.delete_spouse_branch_member(member_id)
+        svc.append_audit_log(user["email"], "Xóa nhánh phối ngẫu", f"ID {member_id} · {existing['ho_ten']}", f"#{existing['stt_lien_ket']}")
+        _sync_viewer()
+        return {"status": "ok", "message": f"Đã xóa '{existing['ho_ten']}' khỏi nhánh phối ngẫu."}
+    except ValueError as exc:
+        msg = str(exc)
+        status = 409 if "vẫn còn" in msg else 404
+        raise HTTPException(status_code=status, detail=msg) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @app.post("/api/deaths")
 def create_death(payload: DeathPayload, user: dict = Depends(require_editor)):
     try:
