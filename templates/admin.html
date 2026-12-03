@@ -2176,6 +2176,22 @@
             document.getElementById("sb_ghi_chu").value = x.ghi_chu || "";
         }
 
+        function _syncOpenPersonModalPhoiNgau(stt) {
+            const refreshed = appData.people.find(x => x.stt === Number(stt));
+            if (!refreshed) return;
+            _sbCurrentPerson = refreshed;
+            const sub = document.getElementById("sbModalSubtitle");
+            if (sub) {
+                sub.textContent = refreshed.phoi_ngau
+                    ? `Phối ngẫu ghi nhận: ${refreshed.phoi_ngau}`
+                    : "Chưa ghi phối ngẫu trong hồ sơ chính (vẫn có thể thêm thành viên bên ngoại/nhà vợ-chồng).";
+            }
+            const personModal = document.getElementById("personModal");
+            if (personModal && personModal.classList.contains("active") && Number(document.getElementById("f_stt").value) === refreshed.stt) {
+                document.getElementById("f_phoi_ngau").value = refreshed.phoi_ngau || "";
+            }
+        }
+
         async function saveSpouseBranchMember(e) {
             e.preventDefault();
             const id = document.getElementById("sb_id").value;
@@ -2211,6 +2227,7 @@
             resetSpouseBranchForm();
             await loadSpouseBranchList(payload.stt_lien_ket);
             await loadData();
+            _syncOpenPersonModalPhoiNgau(payload.stt_lien_ket);
         }
 
         function captureSpouseTombGps() {
@@ -2242,6 +2259,7 @@
             showToast(data.message, "success");
             if (_sbCurrentPerson) await loadSpouseBranchList(_sbCurrentPerson.stt);
             await loadData();
+            if (_sbCurrentPerson) _syncOpenPersonModalPhoiNgau(_sbCurrentPerson.stt);
         }
 
         function renderDeaths() {
