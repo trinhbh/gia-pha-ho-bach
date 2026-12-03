@@ -227,6 +227,19 @@ def _extract_husband_name(phoi_ngau: str) -> str:
     return s
 
 
+def _summarize_death_note(raw_note: str, max_len: int = 100) -> str:
+    """Rút gọn ghi chú dài (tiểu sử nhiều đoạn) thành 1 dòng ngắn cho Lịch Kỵ Giỗ."""
+    text = str(raw_note or "").strip()
+    if not text:
+        return ""
+    first_line = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
+    first_line = re.sub(r"\s+", " ", first_line).strip()
+    if len(first_line) <= max_len:
+        return first_line
+    cut = first_line[:max_len].rsplit(" ", 1)[0].strip()
+    return (cut or first_line[:max_len]).rstrip(" ,.;:-") + "..."
+
+
 def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
     raw_deaths = []
     gio_items = []
@@ -280,12 +293,18 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
                     seen_keys.add((d_str, m_num, name_clean))
                     seen_keys.add((d_str, m_num, name_core))
                     note_parts = []
+                    full_parts = []
                     if r["cha"]:
                         note_parts.append(f"Con ông {r['cha']}")
+                        full_parts.append(f"Con ông {r['cha']}")
                     if r["me"]:
                         note_parts.append(f"Mẹ: {r['me']}")
+                        full_parts.append(f"Mẹ: {r['me']}")
                     if r["ghi_chu"]:
-                        note_parts.append(r["ghi_chu"])
+                        full_parts.append(r["ghi_chu"])
+                        short_note = _summarize_death_note(r["ghi_chu"], max_len=100)
+                        if short_note:
+                            note_parts.append(short_note)
                     date_display = f"{d_str} {MONTH_VIETNAMESE.get(m_num, f'tháng {m_num}')}"
                     gio_items.append({
                         "thang": m_num,
@@ -294,6 +313,7 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
                         "can": f"{r['can']} - {r['doi']}",
                         "mo": r["mo_phan"],
                         "ghi": " • ".join(note_parts),
+                        "ghi_full": " • ".join(full_parts),
                         "ngay_str": date_display,
                     })
 
@@ -333,7 +353,13 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
                 rel_note = f"Vợ ông {r['ho_ten']}" if r else "Phối ngẫu"
             can_doi = f"{r['can']} - {r['doi']}".strip(" -") if r else "Nhánh Phối Ngẫu"
             date_display = f"{d_str} {MONTH_VIETNAMESE.get(m_num, f'tháng {m_num}')}"
+            short_sb_note = _summarize_death_note(sb.get("ghi_chu") or "", max_len=100)
             note_parts = [x for x in [
+                f"Mất: {sb['nam_mat']}" if sb.get("nam_mat") else "",
+                rel_note,
+                short_sb_note,
+            ] if x]
+            full_parts = [x for x in [
                 f"Mất: {sb['nam_mat']}" if sb.get("nam_mat") else "",
                 sb.get("ghi_chu") or "",
                 rel_note,
@@ -345,6 +371,7 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
                 "can": can_doi,
                 "mo": sb.get("mo_phan") or "",
                 "ghi": " • ".join(note_parts),
+                "ghi_full": " • ".join(full_parts),
                 "ngay_str": date_display,
             })
     else:

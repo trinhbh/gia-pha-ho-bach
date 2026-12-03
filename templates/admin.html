@@ -2327,13 +2327,21 @@
                     `;
                 }
 
+                const noteShort = String(d.ghi || "").trim();
+                const noteFull = String(d.ghi_full || noteShort).trim();
+                const hasMoreNote = noteFull && noteFull !== noteShort;
+                const noteHtml = noteShort
+                    ? `<div class="death-note-short" style="display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.4;">${escapeHtml(noteShort)}</div>`
+                      + (hasMoreNote ? `<div class="death-note-full" style="display:none; white-space:pre-line; line-height:1.45;">${escapeHtml(noteFull)}</div><a href="#" onclick="event.preventDefault(); const td=this.parentElement; const s=td.querySelector('.death-note-short'); const f=td.querySelector('.death-note-full'); const open=f.style.display==='none'; f.style.display=open?'block':'none'; s.style.display=open?'none':'-webkit-box'; this.textContent=open?'Thu gọn':'Xem thêm';" style="font-size:0.75rem; color:var(--primary); font-weight:600;">Xem thêm</a>` : "")
+                    : "—";
+
                 const tr = document.createElement("tr");
                 tr.innerHTML = `
                     <td><strong style="color:var(--primary);">${escapeHtml(d.ngay_str)}</strong></td>
                     <td><strong>${escapeHtml(d.ten)}</strong> <div style="margin-top:3px;">${sourceBadge}</div></td>
                     <td><span class="badge">${escapeHtml(d.can)}</span></td>
                     <td>${escapeHtml(d.mo || "—")}</td>
-                    <td style="font-size:0.84rem;">${escapeHtml(d.ghi || "—")}</td>
+                    <td style="font-size:0.84rem; max-width:340px;">${noteHtml}</td>
                     <td style="white-space:nowrap;">${actionHtml}</td>
                 `;
                 tbody.appendChild(tr);
