@@ -2114,7 +2114,7 @@
         <div class="stats-grid" id="statsKpiGrid">
           <div class="stat-card clickable-stat" onclick="openStatsKpiDetail('total')">
             <div class="stat-num" id="statTotalCount">0</div>
-            <div class="stat-label">Tổng số Con cháu (Nam &amp; Nữ)</div>
+            <div class="stat-label">Tổng Quy mô Dòng tộc</div>
             <div class="stat-sub" id="statTotalSub"></div>
           </div>
           <div class="stat-card clickable-stat" style="border-left-color: #0f766e;" onclick="openStatsKpiDetail('dinh')">
@@ -2129,7 +2129,7 @@
           </div>
           <div class="stat-card clickable-stat" style="border-left-color: #db2777;" onclick="openStatsKpiDetail('female')">
             <div class="stat-num" id="statFemaleCount" style="color: #db2777;">0</div>
-            <div class="stat-label">Con cháu (Giới tính Nữ)</div>
+            <div class="stat-label">Tổng Giới tính Nữ</div>
             <div class="stat-sub" id="statFemaleSub"></div>
           </div>
           <div class="stat-card clickable-stat" style="border-left-color: #15803d;" onclick="openStatsKpiDetail('alive')">
@@ -7362,12 +7362,56 @@
         return (p.gioi_tinh || "").trim().toLowerCase() === "nữ";
       },
       isBachDinh(p) {
+        if (p && p.isSpouse) return false;
         if (this.isFemale(p)) return false;
         const ten = (p.ten || "").trim().toLowerCase();
         return /^(bạch|bach)(\s|$)/.test(ten);
       },
+      isSpouseDeceased(sb) {
+        const decRe = /(?:^|[\s,(.;:])(giỗ|mất|thọ\s*\d+|hưởng\s+(?:thọ|dương)|tạ\s+thế|từ\s+trần)(?=$|[\s,).;:0-9])|\b(1[7-9]\d{2}|20\d{2})\s*[-–]\s*(1[7-9]\d{2}|20\d{2})\b/i;
+        return Boolean((sb.ngay_gio || "").trim() || (sb.nam_mat || "").trim() || decRe.test(sb.ghi_chu || ""));
+      },
       isDeceased(p) {
+        if (p && p.isSpouse) return Boolean(p._deceased);
         return Boolean((p.nam_mat || "").trim() || (p.ngay_mat || "").trim() || (p.ngay_gio || "").trim());
+      },
+      getDirectSpouseMembers(scopedPeople, statusFilter = "ALL") {
+        if (typeof spouseBranches === "undefined" || !Array.isArray(spouseBranches) || spouseBranches.length === 0) {
+          return [];
+        }
+        const byStt = new Map((scopedPeople || []).map(p => [p.stt, p]));
+        const directRe = /^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*\/\s*chồng)$/i;
+        const result = [];
+        spouseBranches.forEach(sb => {
+          const p = byStt.get(sb.stt_lien_ket);
+          if (!p || !directRe.test(String(sb.quan_he || "").trim())) return;
+          const deceased = this.isSpouseDeceased(sb);
+          if (statusFilter === "ALIVE" && deceased) return;
+          if (statusFilter === "DECEASED" && !deceased) return;
+          const rawGender = String(sb.gioi_tinh || "").trim();
+          const gender = rawGender || (this.isFemale(p) ? "Nam" : "Nữ");
+          result.push({
+            isSpouse: true,
+            sb,
+            linkedPerson: p,
+            stt: p.stt,
+            ma: p.ma || "",
+            ten: sb.ho_ten || sb.ten_phoi_ngau || "",
+            gioi_tinh: gender,
+            can: p.can || "",
+            doi: p.doi || "",
+            nam_sinh: sb.nam_sinh || "",
+            nam_mat: sb.nam_mat || "",
+            ngay_gio: sb.ngay_gio || "",
+            mo_phan: sb.mo_phan || "",
+            mo_phan_gps: sb.mo_phan_gps || "",
+            sdt: sb.sdt || "",
+            dia_chi: sb.dia_chi || "",
+            ghi_chu: sb.ghi_chu || "",
+            _deceased: deceased
+          });
+        });
+        return result;
       },
       countSpouseDeathsAndGio(list) {
         let spDeceased = 0;
@@ -7561,6 +7605,7 @@
     }
 
     let _lastStatsFiltered = [];
+    let _lastStatsMembers = [];
     let _lastStatsScopeCtx = { isAllScope: true, maxDoi: 0, scopeDesc: "Toàn bộ dòng họ" };
     let _statsDetailCurrentRows = [];
 
@@ -7573,58 +7618,78 @@
 
       const branchSet = branchFilter !== "ALL" ? getSubtreeSttSet(Number(branchFilter)) : null;
 
-      const filtered = people.filter(p => {
+      const scopedPeople = people.filter(p => {
         if (canFilter !== "ALL" && _statsHelpers.canBucket(p.can) !== canFilter) return false;
         if (branchSet && !branchSet.has(p.stt)) return false;
         if (doiFilter !== "ALL" && (p.doi || "").trim() !== doiFilter) return false;
+        return true;
+      });
+
+      const filtered = scopedPeople.filter(p => {
         if (statusFilter === "ALIVE" && _statsHelpers.isDeceased(p)) return false;
         if (statusFilter === "DECEASED" && !_statsHelpers.isDeceased(p)) return false;
         return true;
       });
+      const filteredSpouses = _statsHelpers.getDirectSpouseMembers(scopedPeople, statusFilter);
+      const allMembers = [...filtered, ...filteredSpouses];
       _lastStatsFiltered = filtered;
+      _lastStatsMembers = allMembers;
 
-      const totalAll = people.length;
-      const total = filtered.length;
-      const femaleCount = filtered.filter(p => _statsHelpers.isFemale(p)).length;
-      const maleCount = total - femaleCount;
+      const allPeopleAndSpouses = people.length + _statsHelpers.getDirectSpouseMembers(people, "ALL").length;
+      const total = allMembers.length;
+      const peopleCount = filtered.length;
+      const spouseCount = filteredSpouses.length;
+
+      const filteredFemale = filtered.filter(p => _statsHelpers.isFemale(p)).length;
+      const filteredMale = peopleCount - filteredFemale;
+      const spFemale = filteredSpouses.filter(m => _statsHelpers.isFemale(m)).length;
+      const spMale = spouseCount - spFemale;
+      const femaleCount = filteredFemale + spFemale;
+      const maleCount = filteredMale + spMale;
+
       const dinhCount = filtered.filter(p => _statsHelpers.isBachDinh(p)).length;
-      const nonBachMale = Math.max(0, maleCount - dinhCount);
-      const deceasedList = filtered.filter(p => _statsHelpers.isDeceased(p));
-      const deceasedCount = deceasedList.length;
-      const aliveCount = total - deceasedCount;
-      const { spDeceased, spGio } = _statsHelpers.countSpouseDeathsAndGio(filtered);
+      const deceasedPeopleList = filtered.filter(p => _statsHelpers.isDeceased(p));
+      const deceasedSpousesList = filteredSpouses.filter(m => _statsHelpers.isDeceased(m));
+      const deceasedCount = deceasedPeopleList.length;
+      const spDeceased = deceasedSpousesList.length;
       const totalDeceasedWithSpouse = deceasedCount + spDeceased;
-      const ages = deceasedList.map(p => _statsHelpers.extractAge(p)).filter(a => a !== null);
+
+      const alivePeopleCount = peopleCount - deceasedCount;
+      const aliveSpouseCount = spouseCount - spDeceased;
+      const aliveCount = total - totalDeceasedWithSpouse;
+
+      const ages = [...deceasedPeopleList, ...deceasedSpousesList].map(m => _statsHelpers.extractAge(m)).filter(a => a !== null);
       const avgAge = ages.length ? (ages.reduce((s, a) => s + a, 0) / ages.length).toFixed(1) : null;
 
       const filteredGio = filtered.filter(p => (p.ngay_gio || "").trim()).length;
+      const spGio = filteredSpouses.filter(m => (m.ngay_gio || "").trim()).length;
       const totalGioWithSpouse = filteredGio + spGio;
-      const doiNums = filtered.map(p => _statsHelpers.doiOrder(p.doi)).filter(n => n < 999);
+      const doiNums = allMembers.map(p => _statsHelpers.doiOrder(p.doi)).filter(n => n < 999);
       const minDoi = doiNums.length ? Math.min(...doiNums) : 0;
       const maxDoi = doiNums.length ? Math.max(...doiNums) : (defaultGenCount || 0);
 
       const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
       setTxt("statTotalCount", total);
-      setTxt("statTotalSub", total === totalAll ? "100% toàn dòng họ" : `Chiếm ${_statsHelpers.pct(total, totalAll)} toàn tộc (${total}/${totalAll})`);
+      setTxt("statTotalSub", `${peopleCount} con cháu + ${spouseCount} vợ/chồng${total < allPeopleAndSpouses ? ` (${_statsHelpers.pct(total, allPeopleAndSpouses)})` : ""}`);
 
       setTxt("statDinhCount", dinhCount);
-      setTxt("statDinhSub", `Chiếm ${_statsHelpers.pct(dinhCount, total)} tổng số · ${_statsHelpers.pct(dinhCount, maleCount)} trong Nam giới`);
+      setTxt("statDinhSub", `Chiếm ${_statsHelpers.pct(dinhCount, total)} tổng quy mô · ${_statsHelpers.pct(dinhCount, maleCount)} trong Nam giới`);
 
       setTxt("statMaleCount", maleCount);
-      setTxt("statMaleSub", `${_statsHelpers.pct(maleCount, total)} tổng số · ${nonBachMale > 0 ? `${nonBachMale} cháu trai ngoại tộc` : "100% mang họ Bạch"}`);
+      setTxt("statMaleSub", `${filteredMale} con cháu + ${spMale} chồng/rể (${_statsHelpers.pct(maleCount, total)})`);
 
       setTxt("statFemaleCount", femaleCount);
-      setTxt("statFemaleSub", `Chiếm ${_statsHelpers.pct(femaleCount, total)} tổng số (Tỷ số Nam/Nữ: ${femaleCount ? (maleCount / femaleCount).toFixed(2) : "—"})`);
+      setTxt("statFemaleSub", `${filteredFemale} con cháu + ${spFemale} vợ/dâu (${_statsHelpers.pct(femaleCount, total)})`);
 
       setTxt("statAliveCount", aliveCount);
-      setTxt("statAliveSub", `Chiếm ${_statsHelpers.pct(aliveCount, total)} tổng số`);
+      setTxt("statAliveSub", `${alivePeopleCount} con cháu + ${aliveSpouseCount} vợ/chồng (${_statsHelpers.pct(aliveCount, total)})`);
 
       setTxt("statDeceasedCount", totalDeceasedWithSpouse);
-      setTxt("statDeceasedSub", `${deceasedCount} nhân đinh + ${spDeceased} phối ngẫu${avgAge ? ` · Thọ TB: ${avgAge} tuổi` : ""}`);
+      setTxt("statDeceasedSub", `${deceasedCount} con cháu + ${spDeceased} vợ/chồng${avgAge ? ` · Thọ TB: ${avgAge} tuổi` : ""}`);
 
       const isAllScope = canFilter === "ALL" && branchFilter === "ALL" && doiFilter === "ALL" && statusFilter === "ALL";
       setTxt("statDeathDaysCount", isAllScope ? deathDays.length : totalGioWithSpouse);
-      setTxt("statDeathDaysSub", isAllScope ? "Tổng hợp cả Bảng Kỵ Giỗ & Phối ngẫu" : `${filteredGio} nhân đinh + ${spGio} phối ngẫu trong phạm vi lọc`);
+      setTxt("statDeathDaysSub", isAllScope ? "Tổng hợp cả Bảng Kỵ Giỗ & Phối ngẫu" : `${filteredGio} con cháu + ${spGio} vợ/chồng trong phạm vi lọc`);
 
       setTxt("statGenCount", maxDoi > 0 ? `Đời ${maxDoi}` : (total ? "Khởi phát" : "0"));
       setTxt("statGenSub", doiNums.length ? (minDoi === 0 ? `Từ Khởi phát đến Đời ${maxDoi}` : `Từ Đời ${minDoi} đến Đời ${maxDoi}`) : "—");
@@ -7641,8 +7706,8 @@
         if (statusFilter === "ALIVE") parts.push(`Tình trạng: <strong>Hiện còn sống</strong>`);
         if (statusFilter === "DECEASED") parts.push(`Tình trạng: <strong>Đã khuất</strong>`);
         scopeBanner.innerHTML = parts.length
-          ? `<span>🔎 Đang phân tích phạm vi: ${parts.join(" · ")}</span><span>Tìm thấy <strong>${total}</strong> nhân đinh (<strong>${dinhCount}</strong> Đinh họ Bạch)</span>`
-          : `<span>📌 Đang xem <strong>Toàn bộ dòng họ</strong> (${totalAll} con cháu · <strong>${dinhCount}</strong> Đinh họ Bạch)</span><span>Chọn bộ lọc phía trên hoặc bấm vào một Can/Nhánh để phân tích sâu</span>`;
+          ? `<span>🔎 Đang phân tích phạm vi: ${parts.join(" · ")}</span><span>Tìm thấy <strong>${total}</strong> người (${peopleCount} con cháu + ${spouseCount} vợ/chồng · <strong>${dinhCount}</strong> Đinh họ Bạch)</span>`
+          : `<span>📌 Đang xem <strong>Toàn bộ dòng họ</strong> (<strong>${total}</strong> người: ${peopleCount} con cháu + ${spouseCount} vợ/chồng · <strong>${dinhCount}</strong> Đinh họ Bạch)</span><span>Chọn bộ lọc phía trên hoặc bấm vào một Can/Nhánh để phân tích sâu</span>`;
       }
 
       const scopeDescParts = [];
@@ -7660,10 +7725,10 @@
         scopeDesc: scopeDescParts.length ? scopeDescParts.join(" · ") : "Toàn bộ dòng họ"
       };
 
-      renderCanStats(filtered);
-      renderBranchStats(filtered, branchFilter, canFilter);
-      renderGenerationStats(filtered);
-      renderQualityAndLocationStats(filtered);
+      renderCanStats(allMembers);
+      renderBranchStats(allMembers, branchFilter, canFilter);
+      renderGenerationStats(allMembers);
+      renderQualityAndLocationStats(allMembers);
     }
 
     function renderCanStats(filtered) {
@@ -7746,7 +7811,6 @@
       if (!wrap) return;
       ensureStatsGraph();
 
-      const filteredSet = new Set(filtered.map(p => p.stt));
       let branchRoots = [];
       let titleText = "🌿 Phân Tích Theo Nhánh Chính";
 
@@ -7775,7 +7839,7 @@
 
       const branchRows = branchRoots.map(root => {
         const sub = getSubtreeSttSet(root.stt);
-        const members = Array.from(sub).map(id => _statsPeopleByStt.get(id)).filter(p => p && filteredSet.has(p.stt));
+        const members = (filtered || []).filter(m => sub.has(m.stt));
         const female = members.filter(p => _statsHelpers.isFemale(p)).length;
         const male = members.length - female;
         const dinh = members.filter(p => _statsHelpers.isBachDinh(p)).length;
@@ -8021,6 +8085,26 @@
     }
 
     function _toPersonDetailRow(p) {
+      if (p && p.isSpouse) {
+        const lp = p.linkedPerson || {};
+        const infoParts = [
+          p.nam_sinh ? `Sinh: ${p.nam_sinh}` : "",
+          p.nam_mat ? `Mất: ${p.nam_mat}` : "",
+          p.ngay_gio ? `Giỗ: ${p.ngay_gio}` : "",
+          p.mo_phan ? `Mộ: ${p.mo_phan}` : ""
+        ].filter(Boolean);
+        return {
+          stt: p.stt,
+          ma: p.ma || "",
+          ten: p.ten || "",
+          roleTag: lp.ten ? `Vợ/Chồng của ${lp.ten}` : "Vợ/Chồng (Nhánh PN)",
+          can: p.can || "Tiền đại",
+          doi: p.doi || "",
+          info: infoParts.join(" · ") || p.ghi_chu || "Còn sống / chưa rõ năm",
+          ref: lp.ten ? `Gắn với #${p.stt} ${lp.ten}` : "Nhánh Phối Ngẫu",
+          openStt: p.stt
+        };
+      }
       const lifeParts = [];
       if (p.nam_sinh) lifeParts.push(`Sinh: ${p.nam_sinh}`);
       if (p.nam_mat) lifeParts.push(`Mất: ${p.nam_mat}`);
@@ -8098,31 +8182,28 @@
     }
 
     function openStatsKpiDetail(kind) {
-      const list = _lastStatsFiltered || [];
+      const list = Array.isArray(_lastStatsMembers) ? _lastStatsMembers : (_lastStatsFiltered || []);
       let rows = [];
       let title = "Danh sách chi tiết";
 
       if (kind === "total") {
-        title = "Tổng số Con cháu";
+        title = "Tổng Quy mô Dòng tộc (Con cháu & Vợ/Chồng)";
         rows = list.map(_toPersonDetailRow);
       } else if (kind === "dinh") {
         title = "Đinh họ Bạch (Nam mang họ Bạch)";
         rows = list.filter(p => _statsHelpers.isBachDinh(p)).map(_toPersonDetailRow);
       } else if (kind === "male") {
-        title = "Tổng Giới tính Nam";
+        title = "Tổng Giới tính Nam (Con cháu & Chồng/Rể)";
         rows = list.filter(p => !_statsHelpers.isFemale(p)).map(_toPersonDetailRow);
       } else if (kind === "female") {
-        title = "Con cháu (Giới tính Nữ)";
+        title = "Tổng Giới tính Nữ (Con cháu & Vợ/Dâu)";
         rows = list.filter(p => _statsHelpers.isFemale(p)).map(_toPersonDetailRow);
       } else if (kind === "alive") {
-        title = "Hiện còn sống";
+        title = "Hiện còn sống (Con cháu & Vợ/Chồng)";
         rows = list.filter(p => !_statsHelpers.isDeceased(p)).map(_toPersonDetailRow);
       } else if (kind === "deceased") {
-        title = "Đã khuất (Nhân đinh & Phối ngẫu)";
-        rows = [
-          ...list.filter(p => _statsHelpers.isDeceased(p)).map(_toPersonDetailRow),
-          ..._extractSpouseDetailRows(list, false)
-        ];
+        title = "Đã khuất (Con cháu & Vợ/Chồng)";
+        rows = list.filter(p => _statsHelpers.isDeceased(p)).map(_toPersonDetailRow);
       } else if (kind === "gio") {
         title = "Ngày Kỵ giỗ trong năm";
         if (_lastStatsScopeCtx.isAllScope && Array.isArray(deathDays) && deathDays.length) {
@@ -8138,10 +8219,7 @@
             openStt: null
           }));
         } else {
-          rows = [
-            ...list.filter(p => (p.ngay_gio || "").trim()).map(_toPersonDetailRow),
-            ..._extractSpouseDetailRows(list, true)
-          ];
+          rows = list.filter(p => (p.ngay_gio || "").trim()).map(_toPersonDetailRow);
         }
       } else if (kind === "maxgen") {
         const maxD = _lastStatsScopeCtx.maxDoi || 0;
@@ -8153,7 +8231,7 @@
     }
 
     function openStatsTableDetail(scopeType, key, metric) {
-      let subset = _lastStatsFiltered || [];
+      let subset = Array.isArray(_lastStatsMembers) ? _lastStatsMembers : (_lastStatsFiltered || []);
       let scopeLabel = _lastStatsScopeCtx.scopeDesc;
 
       if (scopeType === "can") {
