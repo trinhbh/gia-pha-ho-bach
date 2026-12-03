@@ -7286,6 +7286,18 @@
         let spGio = 0;
         const decRe = /(?:^|[\s,(.;:])(giỗ|mất|thọ\s*\d+|hưởng\s+(?:thọ|dương)|tạ\s+thế|từ\s+trần)(?=$|[\s,).;:0-9])|\b(1[7-9]\d{2}|20\d{2})\s*[-–]\s*(1[7-9]\d{2}|20\d{2})\b/i;
         const gioRe = /(?:^|[\s,(.;:])giỗ(?=$|[\s,).;:0-9])/i;
+        if (typeof spouseBranches !== "undefined" && Array.isArray(spouseBranches) && spouseBranches.length > 0) {
+          const sttSet = new Set((list || []).map(p => p.stt));
+          const directRe = /^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*\/\s*chồng)$/i;
+          spouseBranches.forEach(sb => {
+            if (!sttSet.has(sb.stt_lien_ket) || !directRe.test(String(sb.quan_he || "").trim())) return;
+            const hasGio = Boolean((sb.ngay_gio || "").trim());
+            const isDec = Boolean(hasGio || (sb.nam_mat || "").trim() || decRe.test(sb.ghi_chu || ""));
+            if (isDec) spDeceased++;
+            if (hasGio) spGio++;
+          });
+          return { spDeceased, spGio };
+        }
         (list || []).forEach(p => {
           const pn = (p.phoi_ngau || "").trim();
           if (!pn) return;
@@ -7945,6 +7957,35 @@
       const decRe = /(?:^|[\s,(.;:])(giỗ|mất|thọ\s*\d+|hưởng\s+(?:thọ|dương)|tạ\s+thế|từ\s+trần)(?=$|[\s,).;:0-9])|\b(1[7-9]\d{2}|20\d{2})\s*[-–]\s*(1[7-9]\d{2}|20\d{2})\b/i;
       const gioRe = /(?:^|[\s,(.;:])giỗ(?=$|[\s,).;:0-9])/i;
       const rows = [];
+      if (typeof spouseBranches !== "undefined" && Array.isArray(spouseBranches) && spouseBranches.length > 0) {
+        const byStt = new Map((list || []).map(p => [p.stt, p]));
+        const directRe = /^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*\/\s*chồng)$/i;
+        spouseBranches.forEach(sb => {
+          const p = byStt.get(sb.stt_lien_ket);
+          if (!p || !directRe.test(String(sb.quan_he || "").trim())) return;
+          const hasGio = Boolean((sb.ngay_gio || "").trim());
+          const isDec = Boolean(hasGio || (sb.nam_mat || "").trim() || decRe.test(sb.ghi_chu || ""));
+          if (onlyGio ? !hasGio : !isDec) return;
+          const infoParts = [
+            sb.nam_sinh ? `Sinh: ${sb.nam_sinh}` : "",
+            sb.nam_mat ? `Mất: ${sb.nam_mat}` : "",
+            sb.ngay_gio ? `Giỗ: ${sb.ngay_gio}` : "",
+            sb.mo_phan ? `Mộ: ${sb.mo_phan}` : ""
+          ].filter(Boolean);
+          rows.push({
+            stt: p.stt,
+            ma: p.ma || "",
+            ten: sb.ho_ten,
+            roleTag: `Phối ngẫu của ${p.ten}`,
+            can: p.can || "Tiền đại",
+            doi: p.doi || "",
+            info: infoParts.join(" · ") || sb.ghi_chu || "—",
+            ref: `Gắn với #${p.stt} ${p.ten}`,
+            openStt: p.stt
+          });
+        });
+        return rows;
+      }
       (list || []).forEach(p => {
         const pn = (p.phoi_ngau || "").trim();
         if (!pn) return;
