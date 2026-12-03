@@ -905,6 +905,14 @@
                         <label>Mộ phần</label>
                         <input type="text" id="sb_mo_phan" placeholder="VD: Nghĩa trang xã...">
                     </div>
+                    <div class="form-group full">
+                        <label>Tọa độ GPS mộ phần (Lat, Long)</label>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <input type="text" id="sb_mo_phan_gps" placeholder="VD: 18.651234, 105.612345" style="flex:1; min-width:190px;">
+                            <button type="button" class="btn btn-light btn-sm" onclick="captureSpouseTombGps()" title="Lấy tọa độ GPS hiện tại từ thiết bị">📍 Lấy GPS hiện tại</button>
+                            <button type="button" class="btn btn-light btn-sm" onclick="openTombMaps('sb_mo_phan_gps')" title="Mở Google Maps kiểm tra vị trí">🗺️ Xem Maps</button>
+                        </div>
+                    </div>
                     <div class="form-group">
                         <label>Số điện thoại</label>
                         <input type="text" id="sb_sdt" placeholder="VD: 0912345678">
@@ -2030,7 +2038,7 @@
         function resetSpouseBranchForm() {
             document.getElementById("sb_id").value = "";
             document.getElementById("sbFormTitle").textContent = "➕ Thêm Thành Viên Nhánh Phối Ngẫu";
-            ["sb_ho_ten", "sb_quan_he", "sb_nam_sinh", "sb_nam_mat", "sb_ngay_gio", "sb_mo_phan", "sb_sdt", "sb_dia_chi", "sb_ghi_chu"].forEach(id => {
+            ["sb_ho_ten", "sb_quan_he", "sb_nam_sinh", "sb_nam_mat", "sb_ngay_gio", "sb_mo_phan", "sb_mo_phan_gps", "sb_sdt", "sb_dia_chi", "sb_ghi_chu"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.value = "";
             });
@@ -2053,6 +2061,7 @@
             document.getElementById("sb_nam_mat").value = x.nam_mat || "";
             document.getElementById("sb_ngay_gio").value = x.ngay_gio || "";
             document.getElementById("sb_mo_phan").value = x.mo_phan || "";
+            document.getElementById("sb_mo_phan_gps").value = x.mo_phan_gps || "";
             document.getElementById("sb_sdt").value = x.sdt || "";
             document.getElementById("sb_dia_chi").value = x.dia_chi || "";
             document.getElementById("sb_ghi_chu").value = x.ghi_chu || "";
@@ -2072,6 +2081,7 @@
                 nam_mat: document.getElementById("sb_nam_mat").value.trim(),
                 ngay_gio: document.getElementById("sb_ngay_gio").value.trim(),
                 mo_phan: document.getElementById("sb_mo_phan").value.trim(),
+                mo_phan_gps: document.getElementById("sb_mo_phan_gps").value.trim(),
                 sdt: document.getElementById("sb_sdt").value.trim(),
                 dia_chi: document.getElementById("sb_dia_chi").value.trim(),
                 ghi_chu: document.getElementById("sb_ghi_chu").value.trim()
@@ -2091,6 +2101,24 @@
             showToast(data.message, "success");
             resetSpouseBranchForm();
             await loadSpouseBranchList(payload.stt_lien_ket);
+        }
+
+        function captureSpouseTombGps() {
+            if (!navigator.geolocation) {
+                showToast("Trình duyệt không hỗ trợ lấy vị trí GPS.", "error");
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const val = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+                    document.getElementById("sb_mo_phan_gps").value = val;
+                    showToast(`Đã lấy tọa độ GPS: ${val}`, "success");
+                },
+                (err) => {
+                    showToast(`Không lấy được GPS (${err.message}). Vui lòng nhập tay.`, "error");
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
         }
 
         async function deleteSpouseBranchMember(id, name) {

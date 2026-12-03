@@ -1493,7 +1493,7 @@ SPOUSE_BRANCH_SHEET_NAME = "nhanh_phoi_ngau"
 SPOUSE_BRANCH_HEADERS = [
     "ID", "STT_LIEN_KET", "TEN_PHOI_NGAU", "QUAN_HE", "HO_TEN",
     "GIOI_TINH", "ID_CHA_NGOAI", "NAM_SINH", "NAM_MAT", "NGAY_GIO",
-    "MO_PHAN", "SDT", "DIA_CHI", "GHI_CHU",
+    "MO_PHAN", "SDT", "DIA_CHI", "GHI_CHU", "MO_PHAN_GPS",
 ]
 
 
@@ -1530,6 +1530,7 @@ def _parse_spouse_branch_rows(rows) -> list[dict]:
             "sdt": str(vals[11] or "").strip(),
             "dia_chi": str(vals[12] or "").strip(),
             "ghi_chu": str(vals[13] or "").strip(),
+            "mo_phan_gps": str(vals[14] or "").strip(),
         })
     return items
 
@@ -1577,6 +1578,7 @@ def _spouse_branch_to_row(item: dict) -> list:
         str(item.get("sdt") or "").strip(),
         str(item.get("dia_chi") or "").strip(),
         str(item.get("ghi_chu") or "").strip(),
+        str(item.get("mo_phan_gps") or "").strip(),
     ]
 
 
@@ -1604,6 +1606,7 @@ def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
         "sdt": str(data.get("sdt") or "").strip(),
         "dia_chi": str(data.get("dia_chi") or "").strip(),
         "ghi_chu": str(data.get("ghi_chu") or "").strip(),
+        "mo_phan_gps": str(data.get("mo_phan_gps") or "").strip(),
     }
     row_vals = _spouse_branch_to_row(item)
 
@@ -1613,7 +1616,7 @@ def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
             ws = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
         except Exception:
             ws = ss.add_worksheet(title=SPOUSE_BRANCH_SHEET_NAME, rows=1000, cols=len(SPOUSE_BRANCH_HEADERS))
-            ws.update("A1:N1", [SPOUSE_BRANCH_HEADERS])
+            ws.update("A1:O1", [SPOUSE_BRANCH_HEADERS])
         ws.append_row(row_vals, value_input_option="USER_ENTERED")
         return item
 
@@ -1649,7 +1652,7 @@ def update_spouse_branch_member(member_id: int, data: dict, excel_path=EXCEL_PAT
         updated = {**current_item, **{k: v for k, v in data.items() if k != "id" and v is not None}}
         if not str(updated.get("ho_ten") or "").strip():
             raise ValueError("Họ và tên không được để trống.")
-        ws.update(f"A{target_row_idx}:N{target_row_idx}", [_spouse_branch_to_row(updated)], value_input_option="USER_ENTERED")
+        ws.update(f"A{target_row_idx}:O{target_row_idx}", [_spouse_branch_to_row(updated)], value_input_option="USER_ENTERED")
         return updated
 
     wb = openpyxl.load_workbook(excel_path)

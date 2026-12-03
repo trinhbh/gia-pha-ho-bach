@@ -15955,6 +15955,8 @@
               nodes.map(n => {
                 const life = [n.nam_sinh ? `Sinh: ${n.nam_sinh}` : "", n.nam_mat ? `Mất: ${n.nam_mat}` : "", n.ngay_gio ? `Giỗ: ${n.ngay_gio}` : ""].filter(Boolean).join(" · ");
                 const extra = [n.mo_phan ? `Mộ: ${n.mo_phan}` : "", n.dia_chi ? `Nơi ở: ${n.dia_chi}` : "", n.sdt ? `SĐT: ${n.sdt}` : ""].filter(Boolean).join(" · ");
+                const gps = parseGpsCoord(n.mo_phan_gps);
+                const gpsLink = gps ? `<div style="margin-top:3px;"><a href="https://www.google.com/maps?q=${gps.lat},${gps.lng}" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem; color:#1d4ed8; font-weight:600;">🗺️ Tọa độ mộ phần (${gps.lat}, ${gps.lng}) — Dẫn đường ↗</a></div>` : "";
                 return `
                   <li style="margin:8px 0; padding:10px 12px; background:${depth === 0 ? "#f0fdf4" : "#f8fafc"}; border:1px solid ${depth === 0 ? "#bbf7d0" : "#e2e8f0"}; border-radius:8px;">
                     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
@@ -15965,6 +15967,7 @@
                     </div>
                     ${life ? `<div style="font-size:0.82rem; color:#334155; margin-top:4px;">🕯️ ${escapeHtml(life)}</div>` : ""}
                     ${extra ? `<div style="font-size:0.8rem; color:#64748b; margin-top:2px;">📍 ${escapeHtml(extra)}</div>` : ""}
+                    ${gpsLink}
                     ${n.ghi_chu ? `<div style="font-size:0.8rem; color:#475569; margin-top:4px; font-style:italic;">${escapeHtml(n.ghi_chu)}</div>` : ""}
                     ${renderSubTree(n.id, depth + 1)}
                   </li>
@@ -17581,9 +17584,26 @@
       const countEl = document.getElementById("mapGraveCount");
       if (!mapEl || !sidebar) return;
 
-      const graves = people
-        .map(p => ({ p, gps: parseGpsCoord(p.mo_phan_gps) }))
-        .filter(x => x.gps);
+      const pBySttMap = new Map(people.map(p => [p.stt, p]));
+      const graves = [
+        ...people.map(p => ({ p, gps: parseGpsCoord(p.mo_phan_gps) })).filter(x => x.gps),
+        ...(typeof spouseBranches !== "undefined" && Array.isArray(spouseBranches) ? spouseBranches : [])
+          .map(sb => {
+            const gps = parseGpsCoord(sb.mo_phan_gps);
+            if (!gps) return null;
+            const linked = pBySttMap.get(sb.stt_lien_ket);
+            return {
+              gps,
+              p: {
+                ten: sb.ho_ten,
+                can: `🌿 Bên ngoại (${sb.quan_he || "Nhà vợ/chồng"})`,
+                doi: linked ? `Gắn #${linked.stt} ${linked.ten}` : "",
+                mo_phan: sb.mo_phan || "",
+                ngay_gio: sb.ngay_gio || ""
+              }
+            };
+          }).filter(Boolean)
+      ];
 
       if (countEl) countEl.textContent = `${graves.length} mộ phần có tọa độ GPS`;
 

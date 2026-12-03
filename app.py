@@ -292,6 +292,7 @@ class SpouseBranchPayload(BaseModel):
     sdt: Optional[str] = ""
     dia_chi: Optional[str] = ""
     ghi_chu: Optional[str] = ""
+    mo_phan_gps: Optional[str] = ""
 
 
 @app.get("/api/spouse-branches")
