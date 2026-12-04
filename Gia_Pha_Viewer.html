@@ -6732,32 +6732,81 @@
         let html = "";
         groups.forEach((items, gName) => {
           const ids = new Set(items.map(x => x.id));
+          const itemsById = new Map(items.map(x => [x.id, x]));
+          const absorbedSpouseMap = new Map();
+          const absorbedIds = new Set();
+
+          items.forEach(x => {
+            if (absorbedIds.has(x.id)) return;
+            const vcId = Number(x.id_vo_chong_ngoai || 0);
+            if (!vcId || !itemsById.has(vcId) || absorbedIds.has(vcId)) return;
+            const partner = itemsById.get(vcId);
+            const xHasPar = ids.has(x.id_cha_ngoai);
+            const pHasPar = ids.has(partner.id_cha_ngoai);
+            let host = x, guest = partner;
+            if (!xHasPar && pHasPar) {
+              host = partner; guest = x;
+            } else if (xHasPar === pHasPar) {
+              const xMale = (x.gioi_tinh || "").trim().toLowerCase() !== "nữ";
+              const pMale = (partner.gioi_tinh || "").trim().toLowerCase() !== "nữ";
+              if (!xMale && pMale) { host = partner; guest = x; }
+              else if (xMale === pMale && partner.id < x.id) { host = partner; guest = x; }
+            }
+            if (!ids.has(guest.id_cha_ngoai) && !absorbedSpouseMap.has(host.id)) {
+              absorbedSpouseMap.set(host.id, guest);
+              absorbedIds.add(guest.id);
+            }
+          });
+
           const childrenMap = new Map();
           items.forEach(x => {
+            if (absorbedIds.has(x.id)) return;
             const pid = ids.has(x.id_cha_ngoai) ? x.id_cha_ngoai : 0;
             if (!childrenMap.has(pid)) childrenMap.set(pid, []);
             childrenMap.get(pid).push(x);
           });
+
+          const renderMemberMeta = (m) => {
+            const life = [m.nam_sinh ? `Sinh: ${m.nam_sinh}` : "", m.nam_mat ? `Mất: ${m.nam_mat}` : "", m.ngay_gio ? `Giỗ: ${m.ngay_gio}` : ""].filter(Boolean).join(" · ");
+            const extra = [m.mo_phan ? `Mộ: ${m.mo_phan}` : "", m.dia_chi ? `Nơi ở: ${m.dia_chi}` : "", m.sdt ? `SĐT: ${m.sdt}` : ""].filter(Boolean).join(" · ");
+            const gps = parseGpsCoord(m.mo_phan_gps);
+            const gpsLink = gps ? `<div style="margin-top:3px;"><a href="https://www.google.com/maps?q=${gps.lat},${gps.lng}" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem; color:#1d4ed8; font-weight:600;">🗺️ Tọa độ mộ phần (${gps.lat}, ${gps.lng}) — Dẫn đường ↗</a></div>` : "";
+            const otherLinks = (m._allLinks || []).filter(l => l.stt_lien_ket !== targetStt);
+            const crossHtml = otherLinks.length
+              ? `<div style="margin-top:4px; font-size:0.78rem; color:#1d4ed8;">🔗 Cũng liên kết với: ${otherLinks.map(l => {
+                  const op = pBySttAll.get(l.stt_lien_ket);
+                  return op ? `<a href="#" onclick="event.preventDefault(); closeSpouseBranchViewModal(); openModal(${op.stt});" style="color:#1d4ed8; font-weight:600; text-decoration:underline;">#${op.stt} ${escapeHtml(op.ten)} (${escapeHtml(l.quan_he || "Liên kết")})</a>` : `#${l.stt_lien_ket}`;
+                }).join(" · ")}</div>`
+              : "";
+            return `
+              ${life ? `<div style="font-size:0.82rem; color:#334155; margin-top:4px;">🕯️ ${escapeHtml(life)}</div>` : ""}
+              ${extra ? `<div style="font-size:0.8rem; color:#64748b; margin-top:2px;">📍 ${escapeHtml(extra)}</div>` : ""}
+              ${gpsLink}
+              ${crossHtml}
+              ${m.ghi_chu ? `<div style="font-size:0.8rem; color:#475569; margin-top:4px; font-style:italic;">${escapeHtml(m.ghi_chu)}</div>` : ""}
+            `;
+          };
 
           const renderSubTree = (pid, depth) => {
             const nodes = childrenMap.get(pid) || [];
             if (!nodes.length) return "";
             return `<ul style="list-style:none; padding-left:${depth === 0 ? 0 : 20}px; margin:6px 0; border-left:${depth === 0 ? "none" : "2px solid #cbd5e1"};">` +
               nodes.map(n => {
-                const life = [n.nam_sinh ? `Sinh: ${n.nam_sinh}` : "", n.nam_mat ? `Mất: ${n.nam_mat}` : "", n.ngay_gio ? `Giỗ: ${n.ngay_gio}` : ""].filter(Boolean).join(" · ");
-                const extra = [n.mo_phan ? `Mộ: ${n.mo_phan}` : "", n.dia_chi ? `Nơi ở: ${n.dia_chi}` : "", n.sdt ? `SĐT: ${n.sdt}` : ""].filter(Boolean).join(" · ");
                 const parentOut = !ids.has(n.id_cha_ngoai) && n.id_cha_ngoai && sbByIdAll.has(n.id_cha_ngoai)
                   ? `<div style="font-size:0.78rem; color:#0f766e; margin-top:2px;">👆 Cha/Mẹ bên ngoại: <strong>${escapeHtml(sbByIdAll.get(n.id_cha_ngoai).ho_ten)}</strong></div>`
                   : "";
-                const otherLinks = (n._allLinks || []).filter(l => l.stt_lien_ket !== targetStt);
-                const crossHtml = otherLinks.length
-                  ? `<div style="margin-top:4px; font-size:0.78rem; color:#1d4ed8;">🔗 Cũng liên kết với: ${otherLinks.map(l => {
-                      const op = pBySttAll.get(l.stt_lien_ket);
-                      return op ? `<a href="#" onclick="event.preventDefault(); closeSpouseBranchViewModal(); openModal(${op.stt});" style="color:#1d4ed8; font-weight:600; text-decoration:underline;">#${op.stt} ${escapeHtml(op.ten)} (${escapeHtml(l.quan_he || "Liên kết")})</a>` : `#${l.stt_lien_ket}`;
-                    }).join(" · ")}</div>`
-                  : "";
-                const gps = parseGpsCoord(n.mo_phan_gps);
-                const gpsLink = gps ? `<div style="margin-top:3px;"><a href="https://www.google.com/maps?q=${gps.lat},${gps.lng}" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem; color:#1d4ed8; font-weight:600;">🗺️ Tọa độ mộ phần (${gps.lat}, ${gps.lng}) — Dẫn đường ↗</a></div>` : "";
+                const paired = absorbedSpouseMap.get(n.id);
+                const pairedHtml = paired
+                  ? `<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px;">
+                      <div>
+                        <strong style="color:#92400e; font-size:0.9rem;">💍 ${escapeHtml(paired.ho_ten)}</strong>
+                        <span style="font-size:0.76rem; color:#78350f; margin-left:6px;">(${escapeHtml(paired.gioi_tinh || "Nữ")}${paired.quan_he ? ` · ${escapeHtml(paired.quan_he)}` : ""})</span>
+                      </div>
+                      ${renderMemberMeta(paired)}
+                    </div>`
+                  : (!paired && n.id_vo_chong_ngoai && sbByIdAll.has(n.id_vo_chong_ngoai) && !itemsById.has(n.id_vo_chong_ngoai)
+                      ? `<div style="font-size:0.78rem; color:#92400e; margin-top:3px;">💍 Vợ/Chồng: <strong>${escapeHtml(sbByIdAll.get(n.id_vo_chong_ngoai).ho_ten)}</strong></div>`
+                      : "");
                 return `
                   <li style="margin:8px 0; padding:10px 12px; background:${depth === 0 ? "#f0fdf4" : "#f8fafc"}; border:1px solid ${depth === 0 ? "#bbf7d0" : "#e2e8f0"}; border-radius:8px;">
                     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
@@ -6767,11 +6816,8 @@
                       </div>
                     </div>
                     ${parentOut}
-                    ${life ? `<div style="font-size:0.82rem; color:#334155; margin-top:4px;">🕯️ ${escapeHtml(life)}</div>` : ""}
-                    ${extra ? `<div style="font-size:0.8rem; color:#64748b; margin-top:2px;">📍 ${escapeHtml(extra)}</div>` : ""}
-                    ${gpsLink}
-                    ${crossHtml}
-                    ${n.ghi_chu ? `<div style="font-size:0.8rem; color:#475569; margin-top:4px; font-style:italic;">${escapeHtml(n.ghi_chu)}</div>` : ""}
+                    ${renderMemberMeta(n)}
+                    ${pairedHtml}
                     ${renderSubTree(n.id, depth + 1)}
                   </li>
                 `;
@@ -8743,6 +8789,11 @@
           addEdge(sKey, parKey, "Con của");
           addEdge(parKey, sKey, "Cha/Mẹ của");
         }
+        if (sb.id_vo_chong_ngoai && bySbId.has(sb.id_vo_chong_ngoai)) {
+          const spKey = `S:${sb.id_vo_chong_ngoai}`;
+          addEdge(sKey, spKey, "Vợ / Chồng");
+          addEdge(spKey, sKey, "Vợ / Chồng");
+        }
       });
 
       const queue = [startNode];
@@ -8788,6 +8839,10 @@
 
       if (selA.type === "sb" && selB.type === "sb" && selA.sb.id === selB.sb.id) {
         box.innerHTML = `<div style="padding:12px; background:#eff6ff; border-radius:8px;">Hai mục đang chọn cùng là <strong>${escapeHtml(selA.label)}</strong>.</div>`;
+        return;
+      }
+      if (selA.type === "sb" && selB.type === "sb" && (Number(selA.sb.id_vo_chong_ngoai || 0) === selB.sb.id || Number(selB.sb.id_vo_chong_ngoai || 0) === selA.sb.id)) {
+        box.innerHTML = `<div class="kinship-path"><div style="font-size:0.98rem; color:var(--primary);">💍 <strong>${escapeHtml(selA.label)}</strong> và <strong>${escapeHtml(selB.label)}</strong> là <strong>Vợ / Chồng</strong> trong nhánh bên ngoại.</div></div>`;
         return;
       }
 
