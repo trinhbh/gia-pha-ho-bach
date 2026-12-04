@@ -1780,7 +1780,7 @@
         });
 
         function computeEditableSttSet() {
-            if (!currentUser) return new Set();
+            if (!currentUser || currentUser.is_viewer) return new Set();
             const cans = currentUser.allowed_cans || [];
             const nodes = currentUser.allowed_nodes || [];
             if (cans.length === 0 && nodes.length === 0) return null; // Toàn quyền
