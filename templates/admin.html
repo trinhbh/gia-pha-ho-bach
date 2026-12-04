@@ -2765,7 +2765,7 @@
                     return;
                 }
                 handleFacebookAccessToken(response.authResponse.accessToken);
-            }, { scope: "email,public_profile" });
+            }, { scope: "public_profile" });
         }
 
         async function handleFacebookAccessToken(accessToken) {
