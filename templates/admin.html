@@ -1375,7 +1375,7 @@
                         <button type="button" class="btn btn-green btn-sm auth-only" onclick="openQuickChildModal(${node.stt})">➕ Con</button>
                         <button type="button" class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${node.stt})">✏️ Sửa</button>
                         <button type="button" class="btn btn-danger btn-sm auth-only" onclick="deletePerson(${node.stt}, '${escapeHtml(node.ho_ten)}')">🗑️</button>
-                    ` : ""}
+                    ` : `<button type="button" class="btn btn-light btn-sm" onclick="openPersonModal(${node.stt})">👁️ Xem</button>`}
                 </div>
             `;
             li.appendChild(card);
@@ -1879,7 +1879,7 @@
                             <button class="btn btn-green btn-sm auth-only" title="Thêm nhanh con của người này" onclick="openQuickChildModal(${p.stt})">➕ Con</button>
                             <button class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${p.stt})">✏️ Sửa</button>
                             <button class="btn btn-danger btn-sm auth-only" onclick="deletePerson(${p.stt}, '${escapeHtml(p.ho_ten)}')">🗑️</button>
-                        ` : '<span style="font-size:0.78rem; color:var(--muted);">Chỉ xem</span>'}
+                        ` : `<button class="btn btn-light btn-sm" onclick="openPersonModal(${p.stt})">👁️ Xem</button>`}
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -2019,10 +2019,16 @@
         function openPersonModal(stt = null) {
             document.getElementById("personForm").reset();
             populateFatherDropdown(stt);
+            const formEl = document.getElementById("personForm");
+            const saveBtn = formEl ? formEl.querySelector('button[type="submit"]') : null;
+            let readOnlyMode = false;
             if (stt) {
                 const p = appData.people.find(x => x.stt === stt);
                 if (!p) return;
-                document.getElementById("personModalTitle").textContent = `Cập Nhật: ${p.ho_ten} (STT ${p.stt})`;
+                readOnlyMode = !canEditPerson(p);
+                document.getElementById("personModalTitle").textContent = readOnlyMode
+                    ? `👁️ Chi Tiết (Chỉ xem): ${p.ho_ten} (STT ${p.stt})`
+                    : `Cập Nhật: ${p.ho_ten} (STT ${p.stt})`;
                 document.getElementById("f_stt").value = p.stt;
                 document.getElementById("f_ho_ten").value = p.ho_ten;
                 document.getElementById("f_huy").value = p.huy;
@@ -2051,7 +2057,7 @@
                 const btnSb = document.getElementById("btnOpenSpouseBranchFromModal");
                 if (btnSb) btnSb.style.display = "inline-flex";
                 const btnSbInline = document.getElementById("btnEditSpouseViaBranch");
-                if (btnSbInline) btnSbInline.style.display = "inline-flex";
+                if (btnSbInline) btnSbInline.style.display = readOnlyMode ? "none" : "inline-flex";
             } else {
                 const btnSb = document.getElementById("btnOpenSpouseBranchFromModal");
                 if (btnSb) btnSb.style.display = "none";
@@ -2071,6 +2077,12 @@
                     }
                 }
             }
+            if (formEl) {
+                formEl.querySelectorAll("input, select, textarea").forEach(el => {
+                    el.disabled = readOnlyMode;
+                });
+            }
+            if (saveBtn) saveBtn.style.display = readOnlyMode ? "none" : "inline-flex";
             document.getElementById("personModal").classList.add("active");
         }
 
@@ -2528,14 +2540,12 @@
 
                 if (matchedPerson) {
                     sourceBadge = '<span class="badge" style="background:#dbeafe; color:#1e40af;">👤 Nhân đinh</span>';
-                    if (canEditPerson(matchedPerson)) {
-                        actionHtml = `<button class="btn btn-light btn-sm" onclick="openPersonModal(${matchedPerson.stt})">👤 Sửa ở Nhân đinh</button>`;
-                    }
+                    actionHtml = `<button class="btn btn-light btn-sm" onclick="openPersonModal(${matchedPerson.stt})">${canEditPerson(matchedPerson) ? "👤 Sửa ở Nhân đinh" : "👁️ Xem ở Nhân đinh"}</button>`;
                 } else if (matchedSb) {
                     sourceBadge = '<span class="badge" style="background:#dcfce7; color:#166534;">🌿 Nhánh PN</span>';
                     const linkedP = peopleByStt.get(matchedSb.stt_lien_ket);
-                    if (linkedP && canEditPerson(linkedP)) {
-                        actionHtml = `<button class="btn btn-light btn-sm" onclick="openSpouseBranchManager(${matchedSb.stt_lien_ket})">🌿 Sửa ở Nhánh PN</button>`;
+                    if (linkedP) {
+                        actionHtml = `<button class="btn btn-light btn-sm" onclick="openSpouseBranchManager(${matchedSb.stt_lien_ket})">${canEditPerson(linkedP) ? "🌿 Sửa ở Nhánh PN" : "🌿 Xem ở Nhánh PN"}</button>`;
                     }
                 } else if (fullAdmin && d.row_idx) {
                     actionHtml = `
