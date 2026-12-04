@@ -587,34 +587,40 @@ def get_authorized_stt_set(user: dict, people: list):
     return allowed_set
 
 
-def load_authorized_users(excel_path=EXCEL_PATH) -> dict:
-    """Đọc danh sách tài khoản được phép chỉnh sửa từ sheet 'nguoi_dung'."""
-    rows = []
+USER_SHEET_NAME = "nguoi_dung"
+USER_SHEET_HEADERS = ["Email", "Họ tên", "Vai trò", "Trạng thái", "Ghi chú"]
+
+
+def _is_active_user_status(status: str) -> bool:
+    s = str(status or "").strip().lower()
+    if s in ("khóa", "khoa", "tạm khóa", "tam khoa", "chờ duyệt", "cho duyet", "pending", "inactive", "disabled", "từ chối", "tu choi", "0", "false"):
+        return False
+    return True
+
+
+def _read_user_sheet_rows(excel_path=EXCEL_PATH) -> list[list]:
     if _use_gsheets(excel_path):
         try:
             ss = _get_gsheet_spreadsheet()
-            ws = ss.worksheet("nguoi_dung")
-            rows = ws.get_all_values()
+            ws = ss.worksheet(USER_SHEET_NAME)
+            return ws.get_all_values()
         except Exception:
-            return {}
-    else:
-        if not os.path.exists(excel_path):
-            return {}
-        wb = openpyxl.load_workbook(excel_path, data_only=True)
-        if "nguoi_dung" not in wb.sheetnames:
-            wb.close()
-            return {}
-        ws = wb["nguoi_dung"]
-        rows = [[ws.cell(r, c).value for c in range(1, ws.max_column + 1)] for r in range(1, ws.max_row + 1)]
+            return []
+    if not os.path.exists(excel_path):
+        return []
+    wb = openpyxl.load_workbook(excel_path, data_only=True)
+    if USER_SHEET_NAME not in wb.sheetnames:
         wb.close()
+        return []
+    ws = wb[USER_SHEET_NAME]
+    rows = [[ws.cell(r, c).value for c in range(1, max(ws.max_column, 5) + 1)] for r in range(1, ws.max_row + 1)]
+    wb.close()
+    return rows
 
-    # Tìm dòng header chứa cột 'Email'
+
+def _detect_user_columns(rows: list[list]) -> tuple[int, int, int, int, int, int]:
     header_idx = None
-    email_col = 1
-    name_col = 2
-    role_col = 3
-    status_col = 4
-
+    email_col, name_col, role_col, status_col, note_col = 0, 1, 2, 3, 4
     for idx, row in enumerate(rows[:10]):
         lowered = [str(c or "").strip().lower() for c in row]
         if "email" in lowered:
@@ -627,30 +633,170 @@ def load_authorized_users(excel_path=EXCEL_PATH) -> dict:
                     role_col = col_i
                 elif "trạng thái" in h or "status" in h:
                     status_col = col_i
+                elif "ghi chú" in h or "note" in h or "giới thiệu" in h:
+                    note_col = col_i
             break
-
     start_idx = (header_idx + 1) if header_idx is not None else 1
-    users = {}
-    for row in rows[start_idx:]:
+    return start_idx, email_col, name_col, role_col, status_col, note_col
+
+
+def load_all_user_records(excel_path=EXCEL_PATH) -> list[dict]:
+    """Đọc toàn bộ danh sách người dùng (bao gồm Hoạt động, Chờ duyệt, Tạm khóa) từ sheet 'nguoi_dung'."""
+    rows = _read_user_sheet_rows(excel_path=excel_path)
+    if not rows:
+        return []
+    start_idx, email_col, name_col, role_col, status_col, note_col = _detect_user_columns(rows)
+    items = []
+    for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
         if len(row) <= email_col:
             continue
         email = str(row[email_col] or "").strip().lower()
         if not email or ("@" not in email and not email.startswith("fb:") and not email.isdigit()):
             continue
-        status = str(row[status_col] if len(row) > status_col else "").strip()
-        status_lower = status.lower()
-        if status_lower in ("khóa", "khoa", "inactive", "disabled", "0", "false"):
-            continue
-        role_val = str(row[role_col] if len(row) > role_col else "").strip() or "Biên tập"
-        users[email] = {
+        status = str(row[status_col] if len(row) > status_col else "").strip() or "Hoạt động"
+        role_val = str(row[role_col] if len(row) > role_col else "").strip() or "Viewer"
+        items.append({
+            "row_idx": r_offset,
             "email": email,
             "name": str(row[name_col] if len(row) > name_col else "").strip() or email,
             "role": role_val,
+            "status": status,
+            "note": str(row[note_col] if len(row) > note_col else "").strip(),
+        })
+    return items
+
+
+def load_authorized_users(excel_path=EXCEL_PATH) -> dict:
+    """Đọc danh sách tài khoản đang hoạt động từ sheet 'nguoi_dung'."""
+    users = {}
+    for rec in load_all_user_records(excel_path=excel_path):
+        if not _is_active_user_status(rec["status"]):
+            continue
+        role_val = rec["role"]
+        users[rec["email"]] = {
+            "email": rec["email"],
+            "name": rec["name"],
+            "role": role_val,
             "allowed_cans": parse_allowed_cans(role_val),
             "allowed_nodes": parse_allowed_nodes(role_val),
-            "status": status or "Hoạt động",
+            "status": rec["status"],
         }
     return users
+
+
+def register_pending_user(email: str, name: str, note: str = "", excel_path=EXCEL_PATH) -> dict:
+    """Ghi nhận tài khoản mới vào sheet 'nguoi_dung' với trạng thái 'Chờ duyệt' nếu chưa tồn tại."""
+    norm_email = str(email or "").strip().lower()
+    if not norm_email:
+        raise ValueError("Thiếu định danh tài khoản.")
+    existing = next((u for u in load_all_user_records(excel_path=excel_path) if u["email"] == norm_email), None)
+    if existing:
+        if note and not existing.get("note"):
+            return update_user_access(norm_email, existing["role"], existing["status"], name=name or existing["name"], note=note, excel_path=excel_path)
+        return existing
+
+    new_row = [norm_email, str(name or norm_email).strip(), "Viewer", "Chờ duyệt", str(note or "").strip()]
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        try:
+            ws = ss.worksheet(USER_SHEET_NAME)
+        except Exception:
+            ws = ss.add_worksheet(title=USER_SHEET_NAME, rows=500, cols=5)
+            ws.update("A1:E1", [USER_SHEET_HEADERS])
+        ws.append_row(new_row, value_input_option="USER_ENTERED")
+    else:
+        wb = openpyxl.load_workbook(excel_path)
+        if USER_SHEET_NAME not in wb.sheetnames:
+            ws = wb.create_sheet(title=USER_SHEET_NAME)
+            ws.append(USER_SHEET_HEADERS)
+        else:
+            ws = wb[USER_SHEET_NAME]
+        ws.append(new_row)
+        wb.save(excel_path)
+        wb.close()
+    return {"email": norm_email, "name": new_row[1], "role": "Viewer", "status": "Chờ duyệt", "note": new_row[4]}
+
+
+def update_user_access(
+    email: str,
+    role: str,
+    status: str,
+    name: str | None = None,
+    note: str | None = None,
+    excel_path=EXCEL_PATH,
+) -> dict:
+    """Cập nhật vai trò / trạng thái tài khoản trong sheet 'nguoi_dung'."""
+    norm_email = str(email or "").strip().lower()
+    rows = _read_user_sheet_rows(excel_path=excel_path)
+    if not rows:
+        raise ValueError("Không tìm thấy sheet 'nguoi_dung'.")
+    start_idx, email_col, name_col, role_col, status_col, note_col = _detect_user_columns(rows)
+    target_row_idx = None
+    current_row = None
+    for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
+        if len(row) > email_col and str(row[email_col] or "").strip().lower() == norm_email:
+            target_row_idx = r_offset
+            current_row = list(row)
+            break
+    if not target_row_idx or current_row is None:
+        raise ValueError(f"Không tìm thấy tài khoản '{norm_email}' trong sheet 'nguoi_dung'.")
+
+    max_col = max(email_col, name_col, role_col, status_col, note_col) + 1
+    while len(current_row) < max_col:
+        current_row.append("")
+    if name is not None and str(name).strip():
+        current_row[name_col] = str(name).strip()
+    current_row[role_col] = str(role or "Viewer").strip() or "Viewer"
+    current_row[status_col] = str(status or "Hoạt động").strip() or "Hoạt động"
+    if note is not None:
+        current_row[note_col] = str(note).strip()
+
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        ws = ss.worksheet(USER_SHEET_NAME)
+        end_col_letter = chr(ord("A") + len(current_row) - 1)
+        ws.update(f"A{target_row_idx}:{end_col_letter}{target_row_idx}", [current_row], value_input_option="USER_ENTERED")
+    else:
+        wb = openpyxl.load_workbook(excel_path)
+        ws = wb[USER_SHEET_NAME]
+        for col_idx, val in enumerate(current_row, start=1):
+            ws.cell(target_row_idx, col_idx, val)
+        wb.save(excel_path)
+        wb.close()
+    return {
+        "email": norm_email,
+        "name": str(current_row[name_col]).strip(),
+        "role": current_row[role_col],
+        "status": current_row[status_col],
+        "note": str(current_row[note_col]).strip(),
+    }
+
+
+def delete_user_record(email: str, excel_path=EXCEL_PATH) -> bool:
+    """Xóa một tài khoản khỏi sheet 'nguoi_dung'."""
+    norm_email = str(email or "").strip().lower()
+    rows = _read_user_sheet_rows(excel_path=excel_path)
+    if not rows:
+        raise ValueError("Không tìm thấy sheet 'nguoi_dung'.")
+    start_idx, email_col, *_ = _detect_user_columns(rows)
+    target_row_idx = None
+    for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
+        if len(row) > email_col and str(row[email_col] or "").strip().lower() == norm_email:
+            target_row_idx = r_offset
+            break
+    if not target_row_idx:
+        raise ValueError(f"Không tìm thấy tài khoản '{norm_email}'.")
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        ws = ss.worksheet(USER_SHEET_NAME)
+        ws.delete_rows(target_row_idx)
+        return True
+    wb = openpyxl.load_workbook(excel_path)
+    ws = wb[USER_SHEET_NAME]
+    ws.delete_rows(target_row_idx, 1)
+    wb.save(excel_path)
+    wb.close()
+    return True
 
 
 def _generate_ma_dd(can, doi, stt):

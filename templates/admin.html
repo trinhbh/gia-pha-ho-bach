@@ -384,25 +384,40 @@
     <header>
         <div>
             <h1>🏛️ HỆ THỐNG QUẢN TRỊ GIA PHẢ HỌ BẠCH</h1>
-            <p id="headerSummary">Đang tải dữ liệu gia phả...</p>
+            <p id="headerSummary">Yêu cầu đăng nhập &amp; xét duyệt thành viên</p>
         </div>
         <div class="header-actions" style="align-items: center;">
-            <a href="/viewer" target="_blank" class="btn btn-light">🌳 Xem Cây Phả Hệ</a>
+            <a href="/viewer" id="viewerTopLink" target="_blank" class="btn btn-light" style="display:none;">🌳 Xem Cây Phả Hệ</a>
             <button class="btn btn-gold auth-only" onclick="quickExportHtml()">🚀 Xuất HTML Public (1-Click)</button>
             <div id="googleAuthArea"></div>
         </div>
     </header>
 
-    <div class="nav-tabs">
+    <div id="authGateCard" style="max-width:540px; margin:48px auto; background:#fff; border:1px solid var(--border); border-radius:14px; padding:28px; box-shadow:0 8px 28px rgba(0,0,0,0.08); text-align:center;">
+        <h2 style="color:var(--primary); margin-bottom:8px;">🔐 Cổng Xác Thực Thành Viên Họ Bạch</h2>
+        <p style="color:var(--muted); font-size:0.92rem; line-height:1.6; margin-bottom:16px;">
+            Để bảo vệ thông tin dòng tộc, vui lòng đăng nhập bằng <strong>Google</strong> hoặc <strong>Facebook</strong>.
+            Tài khoản mới sẽ tự động gửi yêu cầu để <strong>Admin xét duyệt</strong> trước khi vào xem và khai thác gia phả.
+        </p>
+        <div style="text-align:left; margin-bottom:14px;">
+            <label style="display:block; font-size:0.82rem; font-weight:600; color:#444; margin-bottom:4px;">Giới thiệu nhanh (tùy chọn — giúp Admin dễ nhận ra người thân):</label>
+            <input type="text" id="authIntroNote" placeholder="VD: Con ông Bạch Hưng Uyển (Can 2 - Đời 8), SĐT 0912..." style="width:100%; padding:9px 12px; border:1px solid #d1d5db; border-radius:8px; font-size:0.9rem;">
+        </div>
+        <div id="authGateButtons" style="display:flex; justify-content:center; align-items:center; gap:12px; flex-wrap:wrap; min-height:42px;"></div>
+        <div id="authGateNotice" style="display:none; margin-top:16px; padding:12px 14px; border-radius:8px; font-size:0.88rem; line-height:1.55; text-align:left;"></div>
+    </div>
+
+    <div class="nav-tabs" id="mainNavTabs" style="display:none;">
         <button class="tab-btn active" onclick="switchTab('tab-people', this)">👥 Quản Lý Nhân Đinh</button>
         <button class="tab-btn" onclick="switchTab('tab-deaths', this)">📅 Quản Lý Lịch Kỵ Giỗ</button>
         <button class="tab-btn" onclick="switchTab('tab-publish', this)">🌐 Xuất Bản Lên Internet</button>
         <button class="tab-btn" onclick="switchTab('tab-guide', this)">📖 Hướng Dẫn Sử Dụng</button>
+        <button class="tab-btn" id="tabUsersBtn" style="display:none;" onclick="switchTab('tab-users', this); loadAdminUsers();">🛡️ Xét Duyệt Thành Viên <span id="pendingUsersBadge" style="display:none; background:#dc2626; color:#fff; border-radius:10px; padding:1px 7px; font-size:0.75rem; margin-left:4px;">0</span></button>
     </div>
 
-    <div class="container">
+    <div class="container" id="mainContainer" style="display:none;">
         <div id="authBanner" class="auth-banner">
-            <span>🔒 <strong>Chế độ Chỉ Xem:</strong> Vui lòng đăng nhập bằng tài khoản Google hoặc Facebook (có trong sheet <code>nguoi_dung</code>) để mở khóa chức năng Thêm / Sửa / Xóa.</span>
+            <span>🔒 <strong>Chế độ Chỉ Xem:</strong> Tài khoản của bạn đang ở quyền Xem (Viewer).</span>
         </div>
         <!-- TAB 1: NHÂN ĐINH -->
         <div id="tab-people" class="tab-pane active">
@@ -668,6 +683,36 @@
                     <li><strong>Đồng bộ ngay lập tức:</strong> Sau khi sửa dữ liệu trên Render, có thể vào tab <strong>Actions</strong> trên GitHub → chọn <em>Dong bo index.html tu Render sang GitHub Pages</em> → bấm <strong>Run workflow</strong> (có tùy chọn ẩn SĐT/Facebook/Địa chỉ).</li>
                     <li><strong>Tải thủ công & Xuất GEDCOM:</strong> Tại tab <strong>🌐 Xuất Bản Lên Internet</strong>, tích chọn <em>Ẩn thông tin riêng tư</em> (nếu cần) rồi bấm <strong>⬇️ Tải về file index.html</strong> hoặc xuất file phả hệ chuẩn quốc tế <strong>GEDCOM (.ged)</strong>.</li>
                 </ul>
+            </div>
+        </div>
+
+        <!-- TAB 5: XÉT DUYỆT THÀNH VIÊN (CHỈ ADMIN TOÀN QUYỀN) -->
+        <div id="tab-users" class="tab-pane">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                    <div>
+                        <h2 style="color:var(--primary); margin-bottom:4px;">🛡️ Quản Lý &amp; Xét Duyệt Thành Viên</h2>
+                        <p style="font-size:0.86rem; color:var(--muted);">Danh sách đồng bộ trực tiếp với sheet <code>nguoi_dung</code>. Người dùng mới đăng nhập sẽ vào trạng thái <strong>Chờ duyệt</strong>.</p>
+                    </div>
+                    <button type="button" class="btn btn-light btn-sm" onclick="loadAdminUsers()">🔄 Tải lại danh sách</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Định danh (Email / FB)</th>
+                                <th>Họ tên</th>
+                                <th>Ghi chú / Tự giới thiệu</th>
+                                <th>Vai trò</th>
+                                <th>Trạng thái</th>
+                                <th style="text-align:right;">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminUsersBody">
+                            <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:16px;">Đang tải...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -1133,8 +1178,14 @@
         }
 
         async function loadData() {
-            const res = await fetch("/api/data");
+            if (!currentUser) return;
+            const res = await fetch("/api/data", { credentials: "same-origin" });
             if (!res.ok) {
+                if (res.status === 401 || res.status === 403) {
+                    currentUser = null;
+                    renderAuthUI();
+                    return;
+                }
                 showToast("Không tải được dữ liệu Excel", "error");
                 return;
             }
@@ -2717,11 +2768,24 @@
         function renderAuthUI() {
             const area = document.getElementById("googleAuthArea");
             const banner = document.getElementById("authBanner");
-            const isEditor = Boolean(currentUser);
+            const gateCard = document.getElementById("authGateCard");
+            const mainTabs = document.getElementById("mainNavTabs");
+            const mainCont = document.getElementById("mainContainer");
+            const viewerLink = document.getElementById("viewerTopLink");
+            const tabUsersBtn = document.getElementById("tabUsersBtn");
+
+            const isLoggedIn = Boolean(currentUser);
+            const isEditor = Boolean(currentUser && !currentUser.is_viewer);
             document.body.classList.toggle("is-editor", isEditor);
 
-            if (isEditor) {
-                if (banner) banner.style.display = "none";
+            if (gateCard) gateCard.style.display = isLoggedIn ? "none" : "block";
+            if (mainTabs) mainTabs.style.display = isLoggedIn ? "flex" : "none";
+            if (mainCont) mainCont.style.display = isLoggedIn ? "block" : "none";
+            if (viewerLink) viewerLink.style.display = isLoggedIn ? "inline-flex" : "none";
+            if (tabUsersBtn) tabUsersBtn.style.display = (currentUser && currentUser.is_super_admin) ? "inline-flex" : "none";
+
+            if (isLoggedIn) {
+                if (banner) banner.style.display = isEditor ? "none" : "flex";
                 const scopes = [];
                 if (currentUser.allowed_cans && currentUser.allowed_cans.length) scopes.push(currentUser.allowed_cans.join(", "));
                 if (currentUser.allowed_nodes && currentUser.allowed_nodes.length) scopes.push(`Node ${currentUser.allowed_nodes.join(", ")}`);
@@ -2733,42 +2797,67 @@
                         <button class="btn btn-light btn-sm" onclick="logoutUser()" style="padding:2px 8px; font-size:0.75rem;">Đăng xuất</button>
                     </div>
                 `;
+                if (currentUser.is_super_admin) loadAdminUsers(true);
             } else {
-                if (banner) banner.style.display = "flex";
+                if (banner) banner.style.display = "none";
+                document.getElementById("headerSummary").textContent = "Yêu cầu đăng nhập & xét duyệt thành viên";
                 const hasGoogle = Boolean(authConfig.google_client_id);
                 const hasFb = Boolean(authConfig.facebook_app_id);
+                const gateBtns = document.getElementById("authGateButtons");
                 if (hasGoogle || hasFb) {
-                    area.innerHTML = `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">`
+                    const btnsHtml = `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center;">`
                         + (hasGoogle ? `<div id="gSignInBtn"></div>` : "")
-                        + (hasFb ? `<button type="button" id="fbSignInBtn" class="btn" onclick="loginWithFacebook()" style="background:#1877f2; color:#fff; border:none; font-weight:600; height:32px; padding:0 12px;">📘 Facebook</button>` : "")
+                        + (hasFb ? `<button type="button" class="btn" onclick="loginWithFacebook()" style="background:#1877f2; color:#fff; border:none; font-weight:600; height:36px; padding:0 16px;">📘 Đăng nhập Facebook</button>` : "")
                         + `</div>`;
+                    area.innerHTML = `<span class="user-chip">🔒 Chưa đăng nhập</span>`;
+                    if (gateBtns) gateBtns.innerHTML = btnsHtml;
                     if (hasGoogle) {
                         if (window.google && google.accounts && google.accounts.id) {
                             google.accounts.id.initialize({
                                 client_id: authConfig.google_client_id,
                                 callback: handleGoogleCredentialResponse,
                             });
-                            google.accounts.id.renderButton(document.getElementById("gSignInBtn"), {
-                                theme: "outline",
-                                size: "medium",
-                                text: "signin_with",
-                                locale: "vi",
-                            });
+                            const targetEl = document.getElementById("gSignInBtn");
+                            if (targetEl) {
+                                google.accounts.id.renderButton(targetEl, {
+                                    theme: "outline",
+                                    size: "large",
+                                    text: "signin_with",
+                                    locale: "vi",
+                                });
+                            }
                         } else if ((renderAuthUI._retries = (renderAuthUI._retries || 0) + 1) <= 20) {
                             setTimeout(renderAuthUI, 250);
                         }
                     }
                     if (hasFb) ensureFbSdkInit();
                 } else {
-                    area.innerHTML = `<span class="user-chip">⚠️ Chưa cấu hình GOOGLE_CLIENT_ID / FACEBOOK_APP_ID</span>`;
+                    const msg = `<span class="user-chip">⚠️ Chưa cấu hình GOOGLE_CLIENT_ID / FACEBOOK_APP_ID</span>`;
+                    area.innerHTML = msg;
+                    if (gateBtns) gateBtns.innerHTML = msg;
                 }
             }
-            if (typeof appData !== "undefined" && appData) {
+            if (isLoggedIn && typeof appData !== "undefined" && appData) {
                 if (Array.isArray(appData.raw_deaths)) renderDeaths();
                 if (Array.isArray(appData.people)) {
                     renderPeople();
                     renderAdminTree();
                 }
+            }
+        }
+
+        function showAuthGateNotice(rawDetail) {
+            const box = document.getElementById("authGateNotice");
+            const txt = String(rawDetail || "Đăng nhập thất bại");
+            const isPending = txt.startsWith("PENDING|");
+            const cleanTxt = txt.replace(/^(PENDING|LOCKED)\|/, "");
+            showToast(cleanTxt, isPending ? "success" : "error");
+            if (box) {
+                box.style.display = "block";
+                box.style.background = isPending ? "#fffbeb" : "#fef2f2";
+                box.style.border = isPending ? "1px solid #fde68a" : "1px solid #fecaca";
+                box.style.color = isPending ? "#92400e" : "#991b1b";
+                box.innerHTML = `${escapeHtml(cleanTxt)}${isPending ? '<div style="margin-top:6px; font-size:0.82rem;">Sau khi Admin duyệt xong, bạn chỉ cần tải lại trang (<code>F5</code>) và bấm đăng nhập lại.</div>' : ""}`;
             }
         }
 
@@ -2791,21 +2880,21 @@
         }
 
         async function handleFacebookAccessToken(accessToken) {
+            const note = String(document.getElementById("authIntroNote")?.value || "").trim();
             const res = await fetch("/api/auth/facebook", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ access_token: accessToken }),
+                body: JSON.stringify({ access_token: accessToken, note }),
             });
             const data = await res.json();
             if (!res.ok) {
-                showToast(data.detail || "Đăng nhập Facebook thất bại", "error");
+                showAuthGateNotice(data.detail || "Đăng nhập Facebook thất bại");
                 return;
             }
             currentUser = data.user;
             renderAuthUI();
-            renderPeople();
-            if (currentPeopleView === "tree") renderAdminTree();
-            showToast(`Xin chào ${currentUser.name}! Đã mở khóa quyền chỉnh sửa.`, "success");
+            await loadData();
+            showToast(`Xin chào ${currentUser.name}!`, "success");
         }
 
         async function initAuth() {
@@ -2842,35 +2931,123 @@
         }, 10 * 60 * 1000);
 
         async function handleGoogleCredentialResponse(response) {
+            const note = String(document.getElementById("authIntroNote")?.value || "").trim();
             const res = await fetch("/api/auth/google", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ credential: response.credential }),
+                body: JSON.stringify({ credential: response.credential, note }),
             });
             const data = await res.json();
             if (!res.ok) {
-                showToast(data.detail || "Đăng nhập Google thất bại", "error");
+                showAuthGateNotice(data.detail || "Đăng nhập Google thất bại");
                 return;
             }
             currentUser = data.user;
             renderAuthUI();
-            renderPeople();
-            if (currentPeopleView === "tree") renderAdminTree();
-            showToast(`Xin chào ${currentUser.name}! Đã mở khóa quyền chỉnh sửa.`, "success");
+            await loadData();
+            showToast(`Xin chào ${currentUser.name}!`, "success");
+        }
+
+        let _adminUsersList = [];
+        async function loadAdminUsers(silent = false) {
+            if (!currentUser || !currentUser.is_super_admin) return;
+            const res = await fetch("/api/admin/users", { credentials: "same-origin" });
+            if (!res.ok) {
+                if (!silent) showToast("Không tải được danh sách thành viên.", "error");
+                return;
+            }
+            const data = await res.json();
+            _adminUsersList = data.users || [];
+            const pendingCount = _adminUsersList.filter(u => /chờ|pending/i.test(u.status || "")).length;
+            const badge = document.getElementById("pendingUsersBadge");
+            if (badge) {
+                badge.textContent = pendingCount;
+                badge.style.display = pendingCount > 0 ? "inline-block" : "none";
+            }
+            if (!silent) renderAdminUsers();
+            else if (document.getElementById("tab-users")?.classList.contains("active")) renderAdminUsers();
+        }
+
+        function renderAdminUsers() {
+            const tbody = document.getElementById("adminUsersBody");
+            if (!tbody) return;
+            if (!_adminUsersList.length) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:16px;">Chưa có tài khoản nào trong sheet nguoi_dung.</td></tr>`;
+                return;
+            }
+            const sorted = [..._adminUsersList].sort((a, b) => {
+                const aPend = /chờ|pending/i.test(a.status || "") ? 0 : 1;
+                const bPend = /chờ|pending/i.test(b.status || "") ? 0 : 1;
+                return aPend - bPend || a.row_idx - b.row_idx;
+            });
+            tbody.innerHTML = sorted.map((u, idx) => {
+                const isPending = /chờ|pending/i.test(u.status || "");
+                const safeEmail = escapeHtml(u.email);
+                return `
+                    <tr style="${isPending ? "background:#fffbeb;" : ""}">
+                        <td><code style="font-size:0.82rem;">${safeEmail}</code></td>
+                        <td><strong>${escapeHtml(u.name)}</strong></td>
+                        <td style="font-size:0.82rem; color:var(--muted);">${escapeHtml(u.note || "—")}</td>
+                        <td>
+                            <input type="text" id="u_role_${idx}" value="${escapeHtml(u.role)}" list="rolePresets" style="padding:5px 8px; border:1px solid #d1d5db; border-radius:6px; font-size:0.84rem; width:145px;">
+                        </td>
+                        <td>
+                            <select id="u_status_${idx}" style="padding:5px 8px; border:1px solid #d1d5db; border-radius:6px; font-size:0.84rem;">
+                                <option value="Hoạt động" ${u.status === "Hoạt động" ? "selected" : ""}>Hoạt động</option>
+                                <option value="Chờ duyệt" ${isPending ? "selected" : ""}>Chờ duyệt</option>
+                                <option value="Tạm khóa" ${/khóa|khoa/i.test(u.status || "") ? "selected" : ""}>Tạm khóa</option>
+                            </select>
+                        </td>
+                        <td style="text-align:right; white-space:nowrap;">
+                            ${isPending ? `<button type="button" class="btn btn-primary btn-sm" onclick="saveAdminUserRow('${safeEmail}', ${idx}, 'Hoạt động')">✅ Duyệt</button>` : ""}
+                            <button type="button" class="btn btn-blue btn-sm" onclick="saveAdminUserRow('${safeEmail}', ${idx})">💾 Lưu</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="deleteAdminUserRow('${safeEmail}')">🗑️</button>
+                        </td>
+                    </tr>
+                `;
+            }).join("") + `<datalist id="rolePresets"><option value="Viewer"></option><option value="Editor Can 1"></option><option value="Editor Can 2"></option><option value="Editor Can 3"></option><option value="Editor Can 4"></option><option value="Admin"></option></datalist>`;
+        }
+
+        async function saveAdminUserRow(email, idx, forceStatus = null) {
+            const role = document.getElementById(`u_role_${idx}`)?.value.trim() || "Viewer";
+            const status = forceStatus || document.getElementById(`u_status_${idx}`)?.value || "Hoạt động";
+            const res = await fetch("/api/admin/users", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, role, status }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showToast(data.detail || "Lỗi cập nhật tài khoản", "error");
+                return;
+            }
+            showToast(data.message, "success");
+            await loadAdminUsers();
+        }
+
+        async function deleteAdminUserRow(email) {
+            if (!confirm(`Xóa tài khoản "${email}" khỏi danh sách truy cập?`)) return;
+            const res = await fetch(`/api/admin/users?email=${encodeURIComponent(email)}`, { method: "DELETE" });
+            const data = await res.json();
+            if (!res.ok) {
+                showToast(data.detail || "Không thể xóa", "error");
+                return;
+            }
+            showToast(data.message, "success");
+            await loadAdminUsers();
         }
 
         async function logoutUser() {
             await fetch("/api/auth/logout", { method: "POST" });
             currentUser = null;
+            appData = null;
             renderAuthUI();
-            renderPeople();
-            if (currentPeopleView === "tree") renderAdminTree();
             showToast("Đã đăng xuất.", "success");
         }
 
         window.onload = async function() {
             await initAuth();
-            await loadData();
+            if (currentUser) await loadData();
         };
     </script>
 </body>

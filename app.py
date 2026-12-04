@@ -61,10 +61,20 @@ class ExportPayload(BaseModel):
 
 class GoogleLoginPayload(BaseModel):
     credential: str
+    note: Optional[str] = ""
 
 
 class FacebookLoginPayload(BaseModel):
     access_token: str
+    note: Optional[str] = ""
+
+
+class UserAccessPayload(BaseModel):
+    email: str
+    role: str = "Viewer"
+    status: str = "Hoạt động"
+    name: Optional[str] = None
+    note: Optional[str] = None
 
 
 def _set_session_cookie(response: Response, request: Request, user_info: dict):
@@ -95,6 +105,8 @@ def _get_current_user(request: Request, response: Response | None = None) -> Opt
         "email": authorized["email"],
         "name": session_data.get("name") or authorized["name"],
         "role": authorized["role"],
+        "is_viewer": auth.is_viewer_role(authorized["role"]),
+        "is_super_admin": (not auth.is_viewer_role(authorized["role"])) and (not _is_scoped_user(authorized)),
         "allowed_cans": authorized.get("allowed_cans"),
         "allowed_nodes": authorized.get("allowed_nodes") or [],
         "picture": session_data.get("picture", ""),
@@ -104,13 +116,21 @@ def _get_current_user(request: Request, response: Response | None = None) -> Opt
     return user_info
 
 
-def require_editor(request: Request) -> dict:
+def require_viewer(request: Request) -> dict:
+    """Bắt buộc đã đăng nhập (Google hoặc Facebook) và được Admin duyệt (Hoạt động) mới được xem dữ liệu."""
     token = request.cookies.get(auth.SESSION_COOKIE_NAME)
     if not token or not auth.verify_session_token(token):
-        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập bằng tài khoản Facebook để thực hiện thao tác này.")
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập và được Admin xét duyệt để truy cập dữ liệu gia phả.")
     user = _get_current_user(request)
     if not user:
-        raise HTTPException(status_code=403, detail="Email của bạn không có trong danh sách sheet 'nguoi_dung' hoặc đã bị khóa quyền.")
+        raise HTTPException(status_code=403, detail="Tài khoản của bạn đang chờ Admin xét duyệt hoặc đã bị tạm khóa.")
+    return user
+
+
+def require_editor(request: Request) -> dict:
+    user = require_viewer(request)
+    if auth.is_viewer_role(user.get("role", "")):
+        raise HTTPException(status_code=403, detail="Tài khoản của bạn chỉ có quyền Xem (Viewer), không được phép thêm/sửa/xóa.")
     return user
 
 
@@ -180,14 +200,30 @@ def serve_admin():
         return HTMLResponse(content=f.read())
 
 
+def _unauthorized_viewer_page() -> HTMLResponse:
+    html = """<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>Yêu cầu xác thực - Gia Phả Họ Bạch</title></head>
+    <body style="font-family:Segoe UI,Arial,sans-serif;background:#f6f4f0;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px;">
+    <div style="background:#fff;border:1px solid #e2ddd5;border-radius:12px;padding:28px;max-width:440px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.08);">
+      <h2 style="color:#7b1e1e;margin:0 0 10px 0;">🔐 Yêu cầu đăng nhập &amp; xét duyệt</h2>
+      <p style="color:#555;font-size:0.94rem;line-height:1.6;">Trang Cây Phả Hệ chỉ dành cho con cháu, người thân họ Bạch đã được Admin xét duyệt.</p>
+      <a href="/" style="display:inline-block;margin-top:14px;background:#7b1e1e;color:#fff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:600;">← Về trang Đăng nhập</a>
+    </div></body></html>"""
+    return HTMLResponse(content=html, status_code=401)
+
+
 @app.get("/viewer", response_class=HTMLResponse)
-def serve_viewer():
+def serve_viewer(request: Request):
+    if not _get_current_user(request):
+        return _unauthorized_viewer_page()
     result = svc.export_public_html(output_path=svc.HTML_TEMPLATE_PATH, hide_private=False, write_to_disk=not svc.is_gsheets_enabled())
     return HTMLResponse(content=result["html_content"])
 
 
 @app.get("/public-preview", response_class=HTMLResponse)
-def serve_public_preview(hide_private: bool = Query(False)):
+def serve_public_preview(request: Request, hide_private: bool = Query(False)):
+    if not _get_current_user(request):
+        return _unauthorized_viewer_page()
     result = svc.export_public_html(output_path=svc.PUBLIC_HTML_PATH, hide_private=hide_private, write_to_disk=False)
     return HTMLResponse(content=result["html_content"])
 
@@ -208,6 +244,55 @@ def get_auth_me(request: Request, response: Response):
     return {"authenticated": bool(user), "user": user}
 
 
+def _complete_oauth_login(
+    identity: str,
+    email: str,
+    fb_id: str,
+    name: str,
+    picture: str,
+    note: str,
+    request: Request,
+    response: Response,
+) -> dict:
+    authorized = auth.check_authorized_identity(email=email, fb_id=fb_id)
+    if authorized:
+        user_info = {
+            "email": authorized["email"],
+            "name": name or authorized["name"],
+            "role": authorized["role"],
+            "is_viewer": auth.is_viewer_role(authorized["role"]),
+            "is_super_admin": (not auth.is_viewer_role(authorized["role"])) and (not _is_scoped_user(authorized)),
+            "allowed_cans": authorized.get("allowed_cans"),
+            "allowed_nodes": authorized.get("allowed_nodes") or [],
+            "picture": picture,
+        }
+        _set_session_cookie(response, request, user_info)
+        return {"status": "ok", "user": user_info}
+
+    rec = auth.find_user_record(email=email, fb_id=fb_id)
+    if not rec:
+        rec = svc.register_pending_user(identity, name, note=note)
+        try:
+            svc.append_audit_log(identity, "Đăng ký chờ duyệt", name, note or "Tự động ghi nhận khi đăng nhập")
+        except Exception as exc:
+            print(f"[auth] Khong ghi duoc audit_log: {exc}")
+        raise HTTPException(
+            status_code=403,
+            detail=f"PENDING|⏳ Tài khoản '{name}' ({rec['email']}) đã được gửi yêu cầu xét duyệt. Vui lòng chờ Admin họ Bạch phê duyệt!",
+        )
+
+    st_low = str(rec.get("status") or "").strip().lower()
+    if any(k in st_low for k in ("chờ", "cho duyet", "pending")):
+        raise HTTPException(
+            status_code=403,
+            detail=f"PENDING|⏳ Tài khoản '{rec['name']}' ({rec['email']}) đang chờ Admin họ Bạch xét duyệt.",
+        )
+    raise HTTPException(
+        status_code=403,
+        detail=f"LOCKED|🚫 Tài khoản '{rec['name']}' ({rec['email']}) hiện đang ở trạng thái '{rec['status']}'. Vui lòng liên hệ Admin.",
+    )
+
+
 @app.post("/api/auth/facebook")
 def login_with_facebook(payload: FacebookLoginPayload, request: Request, response: Response):
     try:
@@ -217,24 +302,16 @@ def login_with_facebook(payload: FacebookLoginPayload, request: Request, respons
     except Exception as exc:
         raise HTTPException(status_code=401, detail=f"Token Facebook không hợp lệ: {exc}") from exc
 
-    authorized = auth.check_authorized_identity(email=fb_user.get("email", ""), fb_id=fb_user.get("fb_id", ""))
-    if not authorized:
-        ident_hint = f"{fb_user['email']} hoặc fb:{fb_user['fb_id']}" if fb_user.get("email") else f"fb:{fb_user['fb_id']}"
-        raise HTTPException(
-            status_code=403,
-            detail=f"Tài khoản Facebook '{fb_user['name']}' chưa được cấp quyền trong sheet 'nguoi_dung' (thêm cột Email: {ident_hint}).",
-        )
-
-    user_info = {
-        "email": authorized["email"],
-        "name": fb_user["name"] or authorized["name"],
-        "role": authorized["role"],
-        "allowed_cans": authorized.get("allowed_cans"),
-        "allowed_nodes": authorized.get("allowed_nodes") or [],
-        "picture": fb_user.get("picture", ""),
-    }
-    _set_session_cookie(response, request, user_info)
-    return {"status": "ok", "user": user_info}
+    return _complete_oauth_login(
+        identity=fb_user["identity"],
+        email=fb_user.get("email", ""),
+        fb_id=fb_user.get("fb_id", ""),
+        name=fb_user["name"],
+        picture=fb_user.get("picture", ""),
+        note=payload.note or "",
+        request=request,
+        response=response,
+    )
 
 
 @app.post("/api/auth/google")
@@ -246,23 +323,16 @@ def login_with_google(payload: GoogleLoginPayload, request: Request, response: R
     except Exception as exc:
         raise HTTPException(status_code=401, detail=f"Token Google không hợp lệ: {exc}") from exc
 
-    authorized = auth.check_authorized_email(g_user["email"])
-    if not authorized:
-        raise HTTPException(
-            status_code=403,
-            detail=f"Email '{g_user['email']}' chưa được cấp quyền trong sheet 'nguoi_dung'.",
-        )
-
-    user_info = {
-        "email": authorized["email"],
-        "name": g_user["name"] or authorized["name"],
-        "role": authorized["role"],
-        "allowed_cans": authorized.get("allowed_cans"),
-        "allowed_nodes": authorized.get("allowed_nodes") or [],
-        "picture": g_user.get("picture", ""),
-    }
-    _set_session_cookie(response, request, user_info)
-    return {"status": "ok", "user": user_info}
+    return _complete_oauth_login(
+        identity=g_user["email"],
+        email=g_user["email"],
+        fb_id="",
+        name=g_user["name"],
+        picture=g_user.get("picture", ""),
+        note=payload.note or "",
+        request=request,
+        response=response,
+    )
 
 
 @app.post("/api/auth/logout")
@@ -272,7 +342,7 @@ def logout(response: Response):
 
 
 @app.get("/api/data")
-def get_all_data():
+def get_all_data(user: dict = Depends(require_viewer)):
     try:
         return svc.load_all_data()
     except Exception as exc:
@@ -352,7 +422,7 @@ class SpouseLinkPayload(BaseModel):
 
 
 @app.get("/api/spouse-branches")
-def get_spouse_branches(stt_lien_ket: Optional[int] = Query(None)):
+def get_spouse_branches(stt_lien_ket: Optional[int] = Query(None), user: dict = Depends(require_viewer)):
     try:
         items = svc.load_spouse_branches(stt_lien_ket=stt_lien_ket)
         return {"items": items}
@@ -539,10 +609,50 @@ def export_html(payload: ExportPayload, user: dict = Depends(require_editor)):
 
 
 @app.get("/api/download-html")
-def download_public_html(hide_private: bool = Query(False)):
+def download_public_html(hide_private: bool = Query(False), user: dict = Depends(require_viewer)):
     result = svc.export_public_html(output_path=svc.PUBLIC_HTML_PATH, hide_private=hide_private, write_to_disk=False)
     return Response(
         content=result["html_content"].encode("utf-8"),
         media_type="text/html; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="index.html"'},
     )
+
+
+@app.get("/api/admin/users")
+def list_users_for_admin(user: dict = Depends(require_super_admin)):
+    try:
+        return {"users": svc.load_all_user_records()}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.put("/api/admin/users")
+def update_user_for_admin(payload: UserAccessPayload, user: dict = Depends(require_super_admin)):
+    try:
+        updated = svc.update_user_access(
+            email=payload.email,
+            role=payload.role,
+            status=payload.status,
+            name=payload.name,
+            note=payload.note,
+        )
+        svc.append_audit_log(user["email"], "Xét duyệt thành viên", updated["email"], f"{updated['role']} • {updated['status']}")
+        return {"status": "ok", "user": updated, "message": f"Đã cập nhật '{updated['name']}' ({updated['role']} - {updated['status']})."}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.delete("/api/admin/users")
+def delete_user_for_admin(email: str = Query(...), user: dict = Depends(require_super_admin)):
+    if email.strip().lower() == user["email"].strip().lower():
+        raise HTTPException(status_code=400, detail="Không thể tự xóa tài khoản Admin đang đăng nhập.")
+    try:
+        svc.delete_user_record(email)
+        svc.append_audit_log(user["email"], "Xóa tài khoản truy cập", email, "")
+        return {"status": "ok", "message": f"Đã xóa tài khoản '{email}'."}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc

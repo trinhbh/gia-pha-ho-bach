@@ -127,6 +127,26 @@ def verify_facebook_access_token(access_token: str) -> dict:
     }
 
 
+def is_viewer_role(role_str: str) -> bool:
+    """Kiểm tra vai trò có phải chỉ xem (không được phép chỉnh sửa) hay không."""
+    s = str(role_str or "").strip().lower()
+    return s in ("", "viewer", "chỉ xem", "chi xem", "xem", "khách", "khach", "read-only", "readonly")
+
+
+def find_user_record(email: str = "", fb_id: str = "", excel_path: str = svc.EXCEL_PATH) -> dict | None:
+    """Tìm hồ sơ tài khoản (kể cả Chờ duyệt / Tạm khóa) trong sheet 'nguoi_dung'."""
+    records = svc.load_all_user_records(excel_path=excel_path)
+    by_email = {r["email"]: r for r in records}
+    if email:
+        found = by_email.get(email.strip().lower())
+        if found:
+            return found
+    if fb_id:
+        fb_norm = fb_id.strip().lower()
+        return by_email.get(f"fb:{fb_norm}") or by_email.get(fb_norm)
+    return None
+
+
 def check_authorized_identity(email: str = "", fb_id: str = "", excel_path: str = svc.EXCEL_PATH) -> dict | None:
     """Kiểm tra email hoặc mã fb:<id> có nằm trong sheet 'nguoi_dung' và đang hoạt động không."""
     users = svc.load_authorized_users(excel_path=excel_path)
