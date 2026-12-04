@@ -635,7 +635,7 @@ def load_authorized_users(excel_path=EXCEL_PATH) -> dict:
         if len(row) <= email_col:
             continue
         email = str(row[email_col] or "").strip().lower()
-        if not email or "@" not in email:
+        if not email or ("@" not in email and not email.startswith("fb:") and not email.isdigit()):
             continue
         status = str(row[status_col] if len(row) > status_col else "").strip()
         status_lower = status.lower()

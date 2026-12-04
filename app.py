@@ -63,6 +63,10 @@ class GoogleLoginPayload(BaseModel):
     credential: str
 
 
+class FacebookLoginPayload(BaseModel):
+    access_token: str
+
+
 def _set_session_cookie(response: Response, request: Request, user_info: dict):
     session_token = auth.create_session_token(user_info)
     is_https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
@@ -103,7 +107,7 @@ def _get_current_user(request: Request, response: Response | None = None) -> Opt
 def require_editor(request: Request) -> dict:
     token = request.cookies.get(auth.SESSION_COOKIE_NAME)
     if not token or not auth.verify_session_token(token):
-        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập bằng tài khoản Google để thực hiện thao tác này.")
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập bằng tài khoản Facebook để thực hiện thao tác này.")
     user = _get_current_user(request)
     if not user:
         raise HTTPException(status_code=403, detail="Email của bạn không có trong danh sách sheet 'nguoi_dung' hoặc đã bị khóa quyền.")
@@ -191,6 +195,8 @@ def serve_public_preview(hide_private: bool = Query(False)):
 @app.get("/api/auth/config")
 def get_auth_config():
     return {
+        "auth_provider": "facebook",
+        "facebook_app_id": auth.get_facebook_app_id(),
         "google_client_id": auth.get_google_client_id(),
         "storage_mode": "gsheets" if svc.is_gsheets_enabled() else "excel",
     }
@@ -200,6 +206,35 @@ def get_auth_config():
 def get_auth_me(request: Request, response: Response):
     user = _get_current_user(request, response=response)
     return {"authenticated": bool(user), "user": user}
+
+
+@app.post("/api/auth/facebook")
+def login_with_facebook(payload: FacebookLoginPayload, request: Request, response: Response):
+    try:
+        fb_user = auth.verify_facebook_access_token(payload.access_token)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail=f"Token Facebook không hợp lệ: {exc}") from exc
+
+    authorized = auth.check_authorized_identity(email=fb_user.get("email", ""), fb_id=fb_user.get("fb_id", ""))
+    if not authorized:
+        ident_hint = f"{fb_user['email']} hoặc fb:{fb_user['fb_id']}" if fb_user.get("email") else f"fb:{fb_user['fb_id']}"
+        raise HTTPException(
+            status_code=403,
+            detail=f"Tài khoản Facebook '{fb_user['name']}' chưa được cấp quyền trong sheet 'nguoi_dung' (thêm cột Email: {ident_hint}).",
+        )
+
+    user_info = {
+        "email": authorized["email"],
+        "name": fb_user["name"] or authorized["name"],
+        "role": authorized["role"],
+        "allowed_cans": authorized.get("allowed_cans"),
+        "allowed_nodes": authorized.get("allowed_nodes") or [],
+        "picture": fb_user.get("picture", ""),
+    }
+    _set_session_cookie(response, request, user_info)
+    return {"status": "ok", "user": user_info}
 
 
 @app.post("/api/auth/google")

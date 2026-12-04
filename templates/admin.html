@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản Trị Gia Phả Họ Bạch - Web App</title>
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script async defer crossorigin="anonymous" src="https://connect.facebook.net/vi_VN/sdk.js"></script>
     <style>
         :root {
             --primary: #7b1e1e;
@@ -401,7 +401,7 @@
 
     <div class="container">
         <div id="authBanner" class="auth-banner">
-            <span>🔒 <strong>Chế độ Chỉ Xem:</strong> Vui lòng đăng nhập bằng tài khoản Google (có trong sheet <code>nguoi_dung</code>) để mở khóa chức năng Thêm / Sửa / Xóa.</span>
+            <span>🔒 <strong>Chế độ Chỉ Xem:</strong> Vui lòng đăng nhập bằng tài khoản Facebook (có trong sheet <code>nguoi_dung</code>) để mở khóa chức năng Thêm / Sửa / Xóa.</span>
         </div>
         <!-- TAB 1: NHÂN ĐINH -->
         <div id="tab-people" class="tab-pane active">
@@ -569,15 +569,15 @@
             </div>
 
             <div class="card">
-                <h3 style="color: var(--primary); margin-bottom: 10px;">2. Đăng nhập Google & Hướng dẫn cấp quyền (Admin / Theo Can / Theo Node)</h3>
+                <h3 style="color: var(--primary); margin-bottom: 10px;">2. Đăng nhập Facebook & Hướng dẫn cấp quyền (Admin / Theo Can / Theo Node)</h3>
                 <ul class="guide-list">
                     <li>Mặc định hệ thống ở chế độ <strong>🔒 Chỉ Xem</strong> để bảo vệ dữ liệu dòng họ.</li>
-                    <li>Để mở khóa các nút <strong>➕ Thêm</strong>, <strong>➕ Con</strong>, <strong>✏️ Sửa</strong>, <strong>🗑️ Xóa</strong> và <strong>🚀 Xuất HTML Public</strong>, bấm nút <strong>Đăng nhập bằng Google</strong> ở góc trên bên phải.</li>
-                    <li><strong>Điều kiện cấp quyền:</strong> Địa chỉ Gmail đăng nhập phải có trong sheet <strong><code>nguoi_dung</code></strong> trên Google Sheets (gồm các cột: <code>Email</code>, <code>Họ tên</code>, <code>Vai trò</code>, <code>Trạng thái</code>) với trạng thái <em>Hoạt động</em>.</li>
+                    <li>Để mở khóa các nút <strong>➕ Thêm</strong>, <strong>➕ Con</strong>, <strong>✏️ Sửa</strong>, <strong>🗑️ Xóa</strong> và <strong>🚀 Xuất HTML Public</strong>, bấm nút <strong>📘 Đăng nhập bằng Facebook</strong> ở góc trên bên phải.</li>
+                    <li><strong>Điều kiện cấp quyền:</strong> Email Facebook (hoặc mã <code>fb:&lt;Facebook_ID&gt;</code> nếu tài khoản Facebook đăng ký bằng SĐT) phải có trong cột <code>Email</code> của sheet <strong><code>nguoi_dung</code></strong> trên Google Sheets (gồm các cột: <code>Email</code>, <code>Họ tên</code>, <code>Vai trò</code>, <code>Trạng thái</code>) với trạng thái <em>Hoạt động</em>.</li>
                     <li><strong>Cách cấp quyền chi tiết đến từng Node (nhánh con cháu):</strong>
                         <ol style="margin-top: 6px; padding-left: 20px; line-height: 1.7;">
                             <li>Tìm đến vị trí Cụ/Ông/Bà là <strong>gốc của nhánh</strong> cần giao quyền (trong Dạng Bảng hoặc Dạng Cây) và lấy số <strong><code>STT</code></strong> (ví dụ: <code>14</code>) hoặc <strong><code>Mã ĐD</code></strong> (ví dụ: <code>C1-D6-01</code>).</li>
-                            <li>Mở sheet <strong><code>nguoi_dung</code></strong> trên Google Sheets, điền Gmail của người nhập liệu và nhập cột <strong><code>Vai trò</code></strong> theo bảng mẫu dưới đây.</li>
+                            <li>Mở sheet <strong><code>nguoi_dung</code></strong> trên Google Sheets, điền Email Facebook hoặc <code>fb:&lt;ID&gt;</code> của người nhập liệu và nhập cột <strong><code>Vai trò</code></strong> theo bảng mẫu dưới đây.</li>
                             <li>Người dùng chỉ cần tải lại trang (<code>F5</code>) hoặc đăng nhập lại để áp dụng quyền mới ngay lập tức.</li>
                         </ol>
                     </li>
@@ -2694,7 +2694,24 @@
         }
 
         let currentUser = null;
-        let authConfig = { google_client_id: "", storage_mode: "excel" };
+        let authConfig = { facebook_app_id: "", google_client_id: "", storage_mode: "excel" };
+        let _fbSdkInitialized = false;
+
+        function ensureFbSdkInit() {
+            if (_fbSdkInitialized || !authConfig.facebook_app_id || typeof window.FB === "undefined") return _fbSdkInitialized;
+            window.FB.init({
+                appId: authConfig.facebook_app_id,
+                cookie: false,
+                xfbml: false,
+                version: "v20.0"
+            });
+            _fbSdkInitialized = true;
+            return true;
+        }
+
+        window.fbAsyncInit = function () {
+            ensureFbSdkInit();
+        };
 
         function renderAuthUI() {
             const area = document.getElementById("googleAuthArea");
@@ -2717,24 +2734,11 @@
                 `;
             } else {
                 if (banner) banner.style.display = "flex";
-                if (authConfig.google_client_id) {
-                    area.innerHTML = `<div id="gSignInBtn"></div>`;
-                    if (window.google && google.accounts && google.accounts.id) {
-                        google.accounts.id.initialize({
-                            client_id: authConfig.google_client_id,
-                            callback: handleGoogleCredentialResponse,
-                        });
-                        google.accounts.id.renderButton(document.getElementById("gSignInBtn"), {
-                            theme: "outline",
-                            size: "medium",
-                            text: "signin_with",
-                            locale: "vi",
-                        });
-                    } else if ((renderAuthUI._retries = (renderAuthUI._retries || 0) + 1) <= 20) {
-                        setTimeout(renderAuthUI, 250);
-                    }
+                if (authConfig.facebook_app_id) {
+                    ensureFbSdkInit();
+                    area.innerHTML = `<button type="button" id="fbSignInBtn" class="btn" onclick="loginWithFacebook()" style="background:#1877f2; color:#fff; border:none; font-weight:600;">📘 Đăng nhập bằng Facebook</button>`;
                 } else {
-                    area.innerHTML = `<span class="user-chip">⚠️ Chưa cấu hình GOOGLE_CLIENT_ID</span>`;
+                    area.innerHTML = `<span class="user-chip">⚠️ Chưa cấu hình FACEBOOK_APP_ID</span>`;
                 }
             }
             if (typeof appData !== "undefined" && appData) {
@@ -2744,6 +2748,42 @@
                     renderAdminTree();
                 }
             }
+        }
+
+        function loginWithFacebook() {
+            if (!authConfig.facebook_app_id) {
+                showToast("Hệ thống chưa cấu hình FACEBOOK_APP_ID.", "error");
+                return;
+            }
+            if (!ensureFbSdkInit()) {
+                showToast("Đang tải Facebook SDK, vui lòng thử lại sau 1 giây.", "error");
+                return;
+            }
+            window.FB.login((response) => {
+                if (!response || !response.authResponse || !response.authResponse.accessToken) {
+                    showToast("Bạn đã hủy đăng nhập Facebook.", "error");
+                    return;
+                }
+                handleFacebookAccessToken(response.authResponse.accessToken);
+            }, { scope: "email,public_profile" });
+        }
+
+        async function handleFacebookAccessToken(accessToken) {
+            const res = await fetch("/api/auth/facebook", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ access_token: accessToken }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showToast(data.detail || "Đăng nhập Facebook thất bại", "error");
+                return;
+            }
+            currentUser = data.user;
+            renderAuthUI();
+            renderPeople();
+            if (currentPeopleView === "tree") renderAdminTree();
+            showToast(`Xin chào ${currentUser.name}! Đã mở khóa quyền chỉnh sửa.`, "success");
         }
 
         async function initAuth() {
@@ -2778,24 +2818,6 @@
                 }
             } catch (_) {}
         }, 10 * 60 * 1000);
-
-        async function handleGoogleCredentialResponse(response) {
-            const res = await fetch("/api/auth/google", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ credential: response.credential }),
-            });
-            const data = await res.json();
-            if (!res.ok) {
-                showToast(data.detail || "Đăng nhập thất bại", "error");
-                return;
-            }
-            currentUser = data.user;
-            renderAuthUI();
-            renderPeople();
-            if (currentPeopleView === "tree") renderAdminTree();
-            showToast(`Xin chào ${currentUser.name}! Đã mở khóa quyền chỉnh sửa.`, "success");
-        }
 
         async function logoutUser() {
             await fetch("/api/auth/logout", { method: "POST" });
