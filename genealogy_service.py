@@ -733,7 +733,7 @@ def register_pending_user(email: str, name: str, note: str = "", excel_path=EXCE
             if ws.col_count <= note_col:
                 ws.add_cols(note_col + 1 - ws.col_count)
             ws.update(f"{col_ltr}{header_idx + 1}", [["Ghi chú"]], value_input_option="USER_ENTERED")
-        ws.append_row(new_row, value_input_option="USER_ENTERED")
+        ws.append_row(new_row, value_input_option="USER_ENTERED", table_range="A1")
     else:
         wb = openpyxl.load_workbook(excel_path)
         if USER_SHEET_NAME not in wb.sheetnames:
@@ -1680,7 +1680,7 @@ def append_audit_log(actor_email: str, action: str, target: str, detail: str = "
             except Exception:
                 ws = ss.add_worksheet(title=AUDIT_SHEET_NAME, rows=500, cols=5)
                 ws.update("A1:E1", [AUDIT_HEADERS])
-            ws.append_row(row_vals, value_input_option="USER_ENTERED")
+            ws.append_row(row_vals, value_input_option="USER_ENTERED", table_range="A1")
             return
 
         if not os.path.exists(excel_path):
@@ -2112,7 +2112,7 @@ def _append_spouse_link_row(link_item: dict, excel_path=EXCEL_PATH):
         except Exception:
             ws_lk = ss.add_worksheet(title=SPOUSE_LINK_SHEET_NAME, rows=1000, cols=len(SPOUSE_LINK_HEADERS))
             ws_lk.update("A1:F1", [SPOUSE_LINK_HEADERS])
-        ws_lk.append_row(row_vals, value_input_option="USER_ENTERED")
+        ws_lk.append_row(row_vals, value_input_option="USER_ENTERED", table_range="A1")
         return
 
     wb = openpyxl.load_workbook(excel_path)
@@ -2211,7 +2211,7 @@ def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
         except Exception:
             ws = ss.add_worksheet(title=SPOUSE_BRANCH_SHEET_NAME, rows=1000, cols=len(SPOUSE_BRANCH_HEADERS))
             ws.update("A1:P1", [SPOUSE_BRANCH_HEADERS])
-        ws.append_row(row_vals, value_input_option="USER_ENTERED")
+        ws.append_row(row_vals, value_input_option="USER_ENTERED", table_range="A1")
     else:
         wb = openpyxl.load_workbook(excel_path)
         if SPOUSE_BRANCH_SHEET_NAME not in wb.sheetnames:
