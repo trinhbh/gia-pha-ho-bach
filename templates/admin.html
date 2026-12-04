@@ -407,10 +407,10 @@
     </div>
 
     <div class="nav-tabs" id="mainNavTabs" style="display:none;">
-        <button class="tab-btn active" id="tabPeopleBtn" onclick="switchTab('tab-people', this)">👥 Quản Lý Nhân Đinh</button>
-        <button class="tab-btn" onclick="switchTab('tab-deaths', this)">📅 Quản Lý Lịch Kỵ Giỗ</button>
-        <button class="tab-btn" id="tabExploreBtn" onclick="switchTab('tab-explore', this); ensureViewerLoaded();">🌳 Khai Thác Gia Phả</button>
-        <button class="tab-btn" onclick="switchTab('tab-guide', this)">📖 Hướng Dẫn Sử Dụng</button>
+        <button class="tab-btn active" id="tabExploreBtn" onclick="switchTab('tab-explore', this); ensureViewerLoaded();">🌳 Khai Thác Gia Phả</button>
+        <button class="tab-btn" id="tabPeopleBtn" onclick="switchTab('tab-people', this)">👥 Quản Lý Nhân Đinh</button>
+        <button class="tab-btn" id="tabDeathsBtn" onclick="switchTab('tab-deaths', this)">📅 Quản Lý Lịch Kỵ Giỗ</button>
+        <button class="tab-btn" id="tabGuideBtn" onclick="switchTab('tab-guide', this)">📖 Hướng Dẫn Sử Dụng</button>
         <button class="tab-btn" id="tabUsersBtn" style="display:none;" onclick="switchTab('tab-users', this); loadAdminUsers();">🛡️ Xét Duyệt Thành Viên <span id="pendingUsersBadge" style="display:none; background:#dc2626; color:#fff; border-radius:10px; padding:1px 7px; font-size:0.75rem; margin-left:4px;">0</span></button>
     </div>
 
@@ -419,7 +419,7 @@
             <span>🔒 <strong>Chế độ Chỉ Xem:</strong> Tài khoản của bạn đang ở quyền Xem (Viewer).</span>
         </div>
         <!-- TAB 1: NHÂN ĐINH -->
-        <div id="tab-people" class="tab-pane active">
+        <div id="tab-people" class="tab-pane">
             <div class="card">
                 <div class="toolbar">
                     <div class="filters">
@@ -527,7 +527,7 @@
         </div>
 
         <!-- TAB 3: KHAI THÁC GIA PHẢ ĐẦY ĐỦ (CÂY PHẢ HỆ • LỊCH KỴ GIỖ • TÌM QUAN HỆ • THỐNG KÊ • BẢN ĐỒ) -->
-        <div id="tab-explore" class="tab-pane">
+        <div id="tab-explore" class="tab-pane active">
             <div class="card" style="padding:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                     <span style="font-size:0.88rem; color:var(--muted);">🌳 Giao diện khai thác đầy đủ (Cây Phả Hệ • Danh sách • Lịch Kỵ Giỗ • Tìm Quan Hệ • Thống Kê • Bản Đồ Mộ Phần) — chỉ dành cho thành viên đã được duyệt.</span>
@@ -1186,6 +1186,13 @@
                 renderPeople();
                 if (currentPeopleView === "tree") renderAdminTree();
                 renderDeaths();
+                if (loadData._hasLoadedOnce) {
+                    const frame = document.getElementById("viewerFrame");
+                    if (frame && frame.getAttribute("src") && frame.getAttribute("src") !== "about:blank") {
+                        reloadViewerFrame();
+                    }
+                }
+                loadData._hasLoadedOnce = true;
             } catch (err) {
                 console.error("loadData error:", err);
                 showToast("Lỗi kết nối khi tải dữ liệu gia phả.", "error");
@@ -2627,6 +2634,29 @@
             if (frame) frame.src = `/viewer?t=${Date.now()}`;
         }
 
+        function canEditPersonByStt(stt) {
+            if (!currentUser || currentUser.is_viewer || !appData || !Array.isArray(appData.people)) return false;
+            const p = appData.people.find(x => Number(x.stt) === Number(stt));
+            return Boolean(p && canEditPerson(p));
+        }
+
+        function openEditFromViewer(action, stt) {
+            const p = appData && Array.isArray(appData.people)
+                ? appData.people.find(x => Number(x.stt) === Number(stt))
+                : null;
+            if (!p || !canEditPerson(p)) {
+                showToast("Bạn không có quyền chỉnh sửa nhân đinh này.", "error");
+                return;
+            }
+            if (action === "edit") {
+                openPersonModal(p.stt);
+            } else if (action === "child") {
+                openQuickChildModal(p.stt);
+            } else if (action === "sb") {
+                openSpouseBranchManager(p.stt);
+            }
+        }
+
         async function runHealthCheck() {
             const modal = document.getElementById("toolsResultModal");
             const title = document.getElementById("toolsResultTitle");
@@ -2763,6 +2793,8 @@
             const mainTabs = document.getElementById("mainNavTabs");
             const mainCont = document.getElementById("mainContainer");
             const viewerLink = document.getElementById("viewerTopLink");
+            const tabPeopleBtn = document.getElementById("tabPeopleBtn");
+            const tabDeathsBtn = document.getElementById("tabDeathsBtn");
             const tabUsersBtn = document.getElementById("tabUsersBtn");
 
             const isLoggedIn = Boolean(currentUser);
@@ -2773,6 +2805,8 @@
             if (mainTabs) mainTabs.style.display = isLoggedIn ? "flex" : "none";
             if (mainCont) mainCont.style.display = isLoggedIn ? "block" : "none";
             if (viewerLink) viewerLink.style.display = isLoggedIn ? "inline-flex" : "none";
+            if (tabPeopleBtn) tabPeopleBtn.style.display = isEditor ? "inline-flex" : "none";
+            if (tabDeathsBtn) tabDeathsBtn.style.display = isEditor ? "inline-flex" : "none";
             if (tabUsersBtn) tabUsersBtn.style.display = (currentUser && currentUser.is_super_admin) ? "inline-flex" : "none";
 
             if (isLoggedIn) {
@@ -2789,12 +2823,17 @@
                     </div>
                 `;
                 if (currentUser.is_super_admin) loadAdminUsers(true);
-                if (currentUser.is_viewer) {
+                if (!renderAuthUI._defaultTabApplied || !isEditor) {
                     const exploreBtn = document.getElementById("tabExploreBtn");
                     if (exploreBtn) switchTab("tab-explore", exploreBtn);
-                    ensureViewerLoaded();
+                    renderAuthUI._defaultTabApplied = true;
                 }
+                ensureViewerLoaded();
             } else {
+                renderAuthUI._defaultTabApplied = false;
+                loadData._hasLoadedOnce = false;
+                const frame = document.getElementById("viewerFrame");
+                if (frame) frame.src = "about:blank";
                 if (banner) banner.style.display = "none";
                 document.getElementById("headerSummary").textContent = "Yêu cầu đăng nhập & xét duyệt thành viên";
                 const hasGoogle = Boolean(authConfig.google_client_id);

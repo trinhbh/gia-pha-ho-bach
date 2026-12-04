@@ -6689,6 +6689,18 @@
                         ${escapeHtml(p.ghi_chu || "Không có thông tin thêm")}
                     </div>
                 </div>
+                ${(() => {
+                  try {
+                    if (window.parent && window.parent !== window && typeof window.parent.canEditPersonByStt === "function" && window.parent.canEditPersonByStt(p.stt)) {
+                      return `<div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="branch-action-btn" style="background:#eff6ff; border-color:#93c5fd; color:#1d4ed8; padding:7px 14px; font-weight:600;" onclick="document.getElementById('personModal').classList.remove('active'); window.parent.openEditFromViewer('edit', ${p.stt})">✏️ Sửa hồ sơ</button>
+                        <button type="button" class="branch-action-btn" style="background:#fffbeb; border-color:#fcd34d; color:#b45309; padding:7px 14px; font-weight:600;" onclick="document.getElementById('personModal').classList.remove('active'); window.parent.openEditFromViewer('child', ${p.stt})">➕ Thêm con</button>
+                        <button type="button" class="branch-action-btn" style="background:#f0fdf4; border-color:#86efac; color:#15803d; padding:7px 14px; font-weight:600;" onclick="document.getElementById('personModal').classList.remove('active'); window.parent.openEditFromViewer('sb', ${p.stt})">🌿 Nhánh PN</button>
+                      </div>`;
+                    }
+                  } catch (e) {}
+                  return "";
+                })()}
             `;
       document.getElementById("personModal").classList.add("active");
     }
