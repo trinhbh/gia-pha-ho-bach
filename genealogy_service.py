@@ -618,16 +618,18 @@ def _read_user_sheet_rows(excel_path=EXCEL_PATH) -> list[list]:
     return rows
 
 
-def _detect_user_columns(rows: list[list]) -> tuple[int, int, int, int, int, int]:
+def _detect_user_columns(rows: list[list]) -> tuple[int, int, int, int, int, int, int, int | None]:
     header_idx = None
-    email_col, name_col, role_col, status_col, note_col = 0, 1, 2, 3, 4
+    stt_col, email_col, name_col, role_col, status_col, note_col = -1, 0, 1, 2, 3, -1
     for idx, row in enumerate(rows[:10]):
         lowered = [str(c or "").strip().lower() for c in row]
         if "email" in lowered:
             header_idx = idx
             email_col = lowered.index("email")
             for col_i, h in enumerate(lowered):
-                if "tên" in h or "name" in h:
+                if h == "stt":
+                    stt_col = col_i
+                elif "tên" in h or "name" in h:
                     name_col = col_i
                 elif "vai trò" in h or "role" in h or "quyền" in h:
                     role_col = col_i
@@ -637,7 +639,7 @@ def _detect_user_columns(rows: list[list]) -> tuple[int, int, int, int, int, int
                     note_col = col_i
             break
     start_idx = (header_idx + 1) if header_idx is not None else 1
-    return start_idx, email_col, name_col, role_col, status_col, note_col
+    return start_idx, stt_col, email_col, name_col, role_col, status_col, note_col, header_idx
 
 
 def load_all_user_records(excel_path=EXCEL_PATH) -> list[dict]:
@@ -645,7 +647,7 @@ def load_all_user_records(excel_path=EXCEL_PATH) -> list[dict]:
     rows = _read_user_sheet_rows(excel_path=excel_path)
     if not rows:
         return []
-    start_idx, email_col, name_col, role_col, status_col, note_col = _detect_user_columns(rows)
+    start_idx, _, email_col, name_col, role_col, status_col, note_col, _ = _detect_user_columns(rows)
     items = []
     for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
         if len(row) <= email_col:
@@ -655,13 +657,14 @@ def load_all_user_records(excel_path=EXCEL_PATH) -> list[dict]:
             continue
         status = str(row[status_col] if len(row) > status_col else "").strip() or "Hoạt động"
         role_val = str(row[role_col] if len(row) > role_col else "").strip() or "Viewer"
+        note_val = str(row[note_col] if (note_col >= 0 and len(row) > note_col) else "").strip()
         items.append({
             "row_idx": r_offset,
             "email": email,
             "name": str(row[name_col] if len(row) > name_col else "").strip() or email,
             "role": role_val,
             "status": status,
-            "note": str(row[note_col] if len(row) > note_col else "").strip(),
+            "note": note_val,
         })
     return items
 
@@ -695,14 +698,41 @@ def register_pending_user(email: str, name: str, note: str = "", excel_path=EXCE
             return update_user_access(norm_email, existing["role"], existing["status"], name=name or existing["name"], note=note, excel_path=excel_path)
         return existing
 
-    new_row = [norm_email, str(name or norm_email).strip(), "Viewer", "Chờ duyệt", str(note or "").strip()]
+    rows = _read_user_sheet_rows(excel_path=excel_path)
+    if not rows:
+        start_idx, stt_col, email_col, name_col, role_col, status_col, note_col, header_idx = (1, -1, 0, 1, 2, 3, 4, 0)
+    else:
+        start_idx, stt_col, email_col, name_col, role_col, status_col, note_col, header_idx = _detect_user_columns(rows)
+
+    if note_col < 0:
+        note_col = max(stt_col, email_col, name_col, role_col, status_col) + 1
+
+    width = max(stt_col, email_col, name_col, role_col, status_col, note_col) + 1
+    new_row = [""] * width
+    if stt_col >= 0:
+        max_stt = 0
+        for r in rows[start_idx:]:
+            if len(r) > stt_col and str(r[stt_col] or "").strip().isdigit():
+                max_stt = max(max_stt, int(str(r[stt_col]).strip()))
+        new_row[stt_col] = str(max_stt + 1)
+    new_row[email_col] = norm_email
+    new_row[name_col] = str(name or norm_email).strip()
+    new_row[role_col] = "Viewer"
+    new_row[status_col] = "Chờ duyệt"
+    new_row[note_col] = str(note or "").strip()
+
     if _use_gsheets(excel_path):
         ss = _get_gsheet_spreadsheet()
         try:
             ws = ss.worksheet(USER_SHEET_NAME)
         except Exception:
-            ws = ss.add_worksheet(title=USER_SHEET_NAME, rows=500, cols=5)
+            ws = ss.add_worksheet(title=USER_SHEET_NAME, rows=500, cols=max(5, width))
             ws.update("A1:E1", [USER_SHEET_HEADERS])
+        if header_idx is not None and len(rows[header_idx]) <= note_col:
+            col_ltr = chr(ord("A") + note_col)
+            if ws.col_count <= note_col:
+                ws.add_cols(note_col + 1 - ws.col_count)
+            ws.update(f"{col_ltr}{header_idx + 1}", [["Ghi chú"]], value_input_option="USER_ENTERED")
         ws.append_row(new_row, value_input_option="USER_ENTERED")
     else:
         wb = openpyxl.load_workbook(excel_path)
@@ -711,10 +741,12 @@ def register_pending_user(email: str, name: str, note: str = "", excel_path=EXCE
             ws.append(USER_SHEET_HEADERS)
         else:
             ws = wb[USER_SHEET_NAME]
+            if header_idx is not None and not ws.cell(header_idx + 1, note_col + 1).value:
+                ws.cell(header_idx + 1, note_col + 1, "Ghi chú")
         ws.append(new_row)
         wb.save(excel_path)
         wb.close()
-    return {"email": norm_email, "name": new_row[1], "role": "Viewer", "status": "Chờ duyệt", "note": new_row[4]}
+    return {"email": norm_email, "name": new_row[name_col], "role": "Viewer", "status": "Chờ duyệt", "note": new_row[note_col]}
 
 
 def update_user_access(
@@ -730,7 +762,7 @@ def update_user_access(
     rows = _read_user_sheet_rows(excel_path=excel_path)
     if not rows:
         raise ValueError("Không tìm thấy sheet 'nguoi_dung'.")
-    start_idx, email_col, name_col, role_col, status_col, note_col = _detect_user_columns(rows)
+    start_idx, stt_col, email_col, name_col, role_col, status_col, note_col, _ = _detect_user_columns(rows)
     target_row_idx = None
     current_row = None
     for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
@@ -741,7 +773,8 @@ def update_user_access(
     if not target_row_idx or current_row is None:
         raise ValueError(f"Không tìm thấy tài khoản '{norm_email}' trong sheet 'nguoi_dung'.")
 
-    max_col = max(email_col, name_col, role_col, status_col, note_col) + 1
+    eff_note_col = note_col if note_col >= 0 else (max(stt_col, email_col, name_col, role_col, status_col) + 1)
+    max_col = max(stt_col, email_col, name_col, role_col, status_col, eff_note_col) + 1
     while len(current_row) < max_col:
         current_row.append("")
     if name is not None and str(name).strip():
@@ -749,11 +782,13 @@ def update_user_access(
     current_row[role_col] = str(role or "Viewer").strip() or "Viewer"
     current_row[status_col] = str(status or "Hoạt động").strip() or "Hoạt động"
     if note is not None:
-        current_row[note_col] = str(note).strip()
+        current_row[eff_note_col] = str(note).strip()
 
     if _use_gsheets(excel_path):
         ss = _get_gsheet_spreadsheet()
         ws = ss.worksheet(USER_SHEET_NAME)
+        if ws.col_count < len(current_row):
+            ws.add_cols(len(current_row) - ws.col_count)
         end_col_letter = chr(ord("A") + len(current_row) - 1)
         ws.update(f"A{target_row_idx}:{end_col_letter}{target_row_idx}", [current_row], value_input_option="USER_ENTERED")
     else:
@@ -768,7 +803,7 @@ def update_user_access(
         "name": str(current_row[name_col]).strip(),
         "role": current_row[role_col],
         "status": current_row[status_col],
-        "note": str(current_row[note_col]).strip(),
+        "note": str(current_row[eff_note_col]).strip() if note_col >= 0 or note is not None else "",
     }
 
 
@@ -778,7 +813,7 @@ def delete_user_record(email: str, excel_path=EXCEL_PATH) -> bool:
     rows = _read_user_sheet_rows(excel_path=excel_path)
     if not rows:
         raise ValueError("Không tìm thấy sheet 'nguoi_dung'.")
-    start_idx, email_col, *_ = _detect_user_columns(rows)
+    start_idx, _, email_col, *_ = _detect_user_columns(rows)
     target_row_idx = None
     for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
         if len(row) > email_col and str(row[email_col] or "").strip().lower() == norm_email:
