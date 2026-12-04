@@ -2202,12 +2202,27 @@
             const canEdit = _sbCurrentPerson && canEditPerson(_sbCurrentPerson);
             const curEditId = Number(document.getElementById("sb_id").value || 0);
 
+            const peopleMap = new Map((appData.people || []).map(p => [p.stt, p]));
             const localIds = new Set(_sbItems.map(x => x.id));
-            const localOpts = _sbItems.filter(x => x.id !== curEditId)
-                .map(x => `<option value="${x.id}">${escapeHtml(x.ho_ten)} (${escapeHtml(x.quan_he || "Thành viên")})</option>`).join("");
+            const formatOpt = (x, isCross) => {
+                const lifeParts = [x.nam_sinh ? `SN ${x.nam_sinh}` : "", x.ngay_gio ? `Giỗ ${x.ngay_gio}` : ""].filter(Boolean);
+                if (!isCross) {
+                    const meta = [x.quan_he || "Thành viên", ...lifeParts].join(" · ");
+                    return `<option value="${x.id}">${escapeHtml(x.ho_ten)} (${escapeHtml(meta)})</option>`;
+                }
+                const lks = Array.isArray(x.links) && x.links.length ? x.links : [{ stt_lien_ket: x.stt_lien_ket, quan_he: x.quan_he }];
+                const branchLabels = lks.map(lk => {
+                    const lp = peopleMap.get(lk.stt_lien_ket);
+                    const rel = lk.quan_he || x.quan_he || "Liên kết";
+                    return lp ? `${rel} của #${lp.stt} ${lp.ho_ten} (${[lp.can, lp.doi].filter(Boolean).join(" - ")})` : `${rel} #${lk.stt_lien_ket}`;
+                });
+                const meta = [...branchLabels, ...lifeParts].filter(Boolean).join(" · ");
+                return `<option value="${x.id}">${escapeHtml(x.ho_ten)} — ${escapeHtml(meta)}</option>`;
+            };
+            const localOpts = _sbItems.filter(x => x.id !== curEditId).map(x => formatOpt(x, false)).join("");
             const crossOpts = (appData.spouse_branches || [])
                 .filter(x => x.id !== curEditId && !localIds.has(x.id))
-                .map(x => `<option value="${x.id}">[Nhánh khác] ${escapeHtml(x.ho_ten)}${x.nam_sinh ? ` (${escapeHtml(x.nam_sinh)})` : ""}</option>`).join("");
+                .map(x => formatOpt(x, true)).join("");
 
             if (parentSel) {
                 const prev = parentSel.value || "0";
@@ -2230,7 +2245,6 @@
             }
             const byId = new Map((appData.spouse_branches || _sbItems).map(x => [x.id, x]));
             _sbItems.forEach(x => byId.set(x.id, x));
-            const peopleMap = new Map((appData.people || []).map(p => [p.stt, p]));
             tbody.innerHTML = _sbItems.map(x => {
                 const pName = x.id_cha_ngoai && byId.has(x.id_cha_ngoai) ? `Con của: ${byId.get(x.id_cha_ngoai).ho_ten}` : "";
                 const vcName = x.id_vo_chong_ngoai && byId.has(x.id_vo_chong_ngoai) ? `💍 Vợ/Chồng: ${byId.get(x.id_vo_chong_ngoai).ho_ten}` : "";
