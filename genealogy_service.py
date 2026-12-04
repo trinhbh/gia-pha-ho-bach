@@ -5,9 +5,11 @@ sao lưu tự động, phân quyền người dùng và xuất bản HTML Public
 """
 import os
 import re
+import copy
 import json
 import time
 import shutil
+import functools
 import threading
 from datetime import datetime
 import openpyxl
@@ -54,24 +56,50 @@ def _extract_sheet_id(raw: str) -> str:
     return m.group(1) if m else s
 
 
+_GSHEET_CACHE = {"ts": 0.0, "ss": None, "key": None}
+_GSHEET_CACHE_TTL = 600.0
+_GSHEET_CACHE_LOCK = threading.Lock()
+
+
+def _invalidate_gsheet_cache():
+    with _GSHEET_CACHE_LOCK:
+        _GSHEET_CACHE["ts"] = 0.0
+        _GSHEET_CACHE["ss"] = None
+        _GSHEET_CACHE["key"] = None
+
+
 def _get_gsheet_spreadsheet():
-    """Kết nối tới Google Spreadsheet bằng Service Account credentials."""
+    """Kết nối tới Google Spreadsheet bằng Service Account credentials (tái sử dụng kết nối trong 10 phút)."""
     import gspread
     from google.oauth2.service_account import Credentials
 
     sheet_id = _extract_sheet_id(os.environ.get("GOOGLE_SHEET_ID", ""))
     sa_raw = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
-    scopes = ["https://www.googleapis.com/auth/spreadsheets"]
+    cache_key = (sheet_id, sa_raw[:64])
+    now = time.monotonic()
 
-    if sa_raw.startswith("{"):
-        info = json.loads(sa_raw)
-        creds = Credentials.from_service_account_info(info, scopes=scopes)
-    else:
-        sa_path = sa_raw if os.path.isabs(sa_raw) else os.path.join(BASE_DIR, sa_raw)
-        creds = Credentials.from_service_account_file(sa_path, scopes=scopes)
+    with _GSHEET_CACHE_LOCK:
+        if (
+            _GSHEET_CACHE["ss"] is not None
+            and _GSHEET_CACHE["key"] == cache_key
+            and (now - _GSHEET_CACHE["ts"]) < _GSHEET_CACHE_TTL
+        ):
+            return _GSHEET_CACHE["ss"]
 
-    client = gspread.authorize(creds)
-    return client.open_by_key(sheet_id)
+        scopes = ["https://www.googleapis.com/auth/spreadsheets"]
+        if sa_raw.startswith("{"):
+            info = json.loads(sa_raw)
+            creds = Credentials.from_service_account_info(info, scopes=scopes)
+        else:
+            sa_path = sa_raw if os.path.isabs(sa_raw) else os.path.join(BASE_DIR, sa_raw)
+            creds = Credentials.from_service_account_file(sa_path, scopes=scopes)
+
+        client = gspread.authorize(creds)
+        ss = client.open_by_key(sheet_id)
+        _GSHEET_CACHE["ts"] = time.monotonic()
+        _GSHEET_CACHE["ss"] = ss
+        _GSHEET_CACHE["key"] = cache_key
+        return ss
 
 
 def clean_person_name(name):
@@ -442,9 +470,35 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
     return gio_items, raw_deaths
 
 
+_DATA_CACHE = {"ts": 0.0, "data": None}
+_DATA_CACHE_TTL = 60.0
+_DATA_CACHE_LOCK = threading.Lock()
+
+
+def _invalidate_data_cache():
+    with _DATA_CACHE_LOCK:
+        _DATA_CACHE["ts"] = 0.0
+        _DATA_CACHE["data"] = None
+
+
+def _invalidates_data_cache(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        finally:
+            _invalidate_data_cache()
+    return wrapper
+
+
 def load_all_data(excel_path=EXCEL_PATH):
     """Đọc toàn bộ nhân đinh (21 cột) và lịch kỵ giỗ từ Google Sheets hoặc Excel."""
     if _use_gsheets(excel_path):
+        now = time.monotonic()
+        with _DATA_CACHE_LOCK:
+            if _DATA_CACHE["data"] is not None and (now - _DATA_CACHE["ts"]) < _DATA_CACHE_TTL:
+                return copy.deepcopy(_DATA_CACHE["data"])
+
         ss = _get_gsheet_spreadsheet()
         ws_all = ss.worksheet("Toàn bộ nhân đinh")
         all_rows = ws_all.get_all_values()
@@ -474,7 +528,11 @@ def load_all_data(excel_path=EXCEL_PATH):
         sb_items = _merge_members_and_links(sb_items, sb_links)
 
         gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records, spouse_branches=sb_items)
-        return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths, "spouse_branches": sb_items}
+        result = {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths, "spouse_branches": sb_items}
+        with _DATA_CACHE_LOCK:
+            _DATA_CACHE["ts"] = time.monotonic()
+            _DATA_CACHE["data"] = result
+        return copy.deepcopy(result)
 
     if not os.path.exists(excel_path):
         raise FileNotFoundError(f"Không tìm thấy file Excel tại {excel_path}")
@@ -967,6 +1025,7 @@ def _build_person_row_vals(stt, ma, can, doi, ho_ten, payload, cha_name, id_cha)
     ]
 
 
+@_invalidates_data_cache
 def add_person(payload, excel_path=EXCEL_PATH):
     """Thêm mới một nhân đinh vào Google Sheets hoặc Excel."""
     ho_ten = str(payload.get("ho_ten") or "").strip()
@@ -1060,6 +1119,7 @@ def add_person(payload, excel_path=EXCEL_PATH):
     return new_stt
 
 
+@_invalidates_data_cache
 def update_person(stt, payload, excel_path=EXCEL_PATH):
     """Cập nhật thông tin nhân đinh theo STT trong Google Sheets hoặc Excel."""
     ho_ten = str(payload.get("ho_ten") or "").strip()
@@ -1172,6 +1232,7 @@ def update_person(stt, payload, excel_path=EXCEL_PATH):
     return int(stt)
 
 
+@_invalidates_data_cache
 def delete_person(stt, force=False, excel_path=EXCEL_PATH):
     """Xóa nhân đinh theo STT. Cảnh báo nếu nhân đinh đang có con cháu."""
     if _use_gsheets(excel_path):
@@ -1269,6 +1330,7 @@ def delete_person(stt, force=False, excel_path=EXCEL_PATH):
     return True
 
 
+@_invalidates_data_cache
 def add_death(payload, excel_path=EXCEL_PATH):
     """Thêm dòng mới vào Sheet Bảng Kỵ Giỗ."""
     ngay_str = str(payload.get("ngay_str") or "").strip()
@@ -1318,6 +1380,7 @@ def add_death(payload, excel_path=EXCEL_PATH):
     return last_row + 1
 
 
+@_invalidates_data_cache
 def update_death(row_idx, payload, excel_path=EXCEL_PATH):
     """Cập nhật dòng kỵ giỗ trong Sheet Bảng Kỵ Giỗ."""
     ngay_str = str(payload.get("ngay_str") or "").strip()
@@ -1358,6 +1421,7 @@ def update_death(row_idx, payload, excel_path=EXCEL_PATH):
     return row_idx
 
 
+@_invalidates_data_cache
 def delete_death(row_idx, excel_path=EXCEL_PATH):
     """Xóa dòng kỵ giỗ khỏi Sheet Bảng Kỵ Giỗ."""
     if _use_gsheets(excel_path):
@@ -2163,6 +2227,7 @@ def _append_spouse_link_row(link_item: dict, excel_path=EXCEL_PATH):
     wb.close()
 
 
+@_invalidates_data_cache
 def link_existing_spouse_member(
     id_ngoai: int,
     stt_lien_ket: int,
@@ -2200,6 +2265,7 @@ def link_existing_spouse_member(
     return {**member, **new_link}
 
 
+@_invalidates_data_cache
 def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
     """Thêm thành viên mới vào 'nhanh_phoi_ngau' và tạo liên kết trong 'lien_ket_phoi_ngau'."""
     ho_ten = str(data.get("ho_ten") or "").strip()
@@ -2311,6 +2377,7 @@ def _update_spouse_link_row(id_ngoai: int, stt_lk: int, ten_pn: str, quan_he: st
     return None
 
 
+@_invalidates_data_cache
 def update_spouse_branch_member(member_id: int, data: dict, update_link_only: bool = False, excel_path=EXCEL_PATH) -> dict:
     """Cập nhật hồ sơ gốc 'nhanh_phoi_ngau' và/hoặc liên kết tại 'stt_lien_ket'."""
     member_id = int(member_id)
@@ -2469,6 +2536,7 @@ def _delete_spouse_links_matching(member_id: int, stt_lien_ket: int | None = Non
     wb.close()
 
 
+@_invalidates_data_cache
 def delete_spouse_branch_member(member_id: int, stt_lien_ket: int | None = None, excel_path=EXCEL_PATH) -> dict:
     """Gỡ liên kết tại 'stt_lien_ket' (nếu đang dùng chung >=2 nhánh) hoặc xóa hẳn hồ sơ nếu là liên kết cuối."""
     member_id = int(member_id)

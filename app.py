@@ -8,7 +8,7 @@ Web Quản Trị Gia Phả Họ Bạch (FastAPI)
 """
 import os
 from typing import Optional, Union
-from fastapi import FastAPI, HTTPException, Query, Request, Response, Depends
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
@@ -378,11 +378,11 @@ def get_all_data(user: dict = Depends(require_viewer)):
 
 
 @app.post("/api/people")
-def create_person(payload: PersonPayload, user: dict = Depends(require_editor)):
+def create_person(payload: PersonPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_editor)):
     _require_node_permission(user, parent_id=payload.id_cha, can_name=payload.can or "Can 2")
     try:
         new_stt = svc.add_person(payload.model_dump())
-        svc.append_audit_log(user["email"], "Thêm nhân đinh", f"#{new_stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Thêm nhân đinh", f"#{new_stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
         _sync_viewer()
         return {"status": "ok", "stt": new_stt, "message": f"Đã thêm nhân đinh '{payload.ho_ten}' (STT {new_stt})."}
     except ValueError as exc:
@@ -392,11 +392,11 @@ def create_person(payload: PersonPayload, user: dict = Depends(require_editor)):
 
 
 @app.put("/api/people/{stt}")
-def edit_person(stt: int, payload: PersonPayload, user: dict = Depends(require_editor)):
+def edit_person(stt: int, payload: PersonPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_editor)):
     _require_node_permission(user, target_stt=stt, parent_id=payload.id_cha, can_name=payload.can or "")
     try:
         svc.update_person(stt, payload.model_dump())
-        svc.append_audit_log(user["email"], "Cập nhật nhân đinh", f"#{stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Cập nhật nhân đinh", f"#{stt} {payload.ho_ten}", f"{payload.can} • {payload.doi}")
         _sync_viewer()
         return {"status": "ok", "stt": stt, "message": f"Đã cập nhật thông tin '{payload.ho_ten}'."}
     except ValueError as exc:
@@ -406,11 +406,11 @@ def edit_person(stt: int, payload: PersonPayload, user: dict = Depends(require_e
 
 
 @app.delete("/api/people/{stt}")
-def remove_person(stt: int, force: bool = Query(False), user: dict = Depends(require_editor)):
+def remove_person(stt: int, background_tasks: BackgroundTasks, force: bool = Query(False), user: dict = Depends(require_editor)):
     _require_node_permission(user, target_stt=stt)
     try:
         svc.delete_person(stt, force=force)
-        svc.append_audit_log(user["email"], "Xóa nhân đinh", f"STT {stt}", f"force={force}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Xóa nhân đinh", f"STT {stt}", f"force={force}")
         _sync_viewer()
         return {"status": "ok", "message": f"Đã xóa nhân đinh STT {stt}."}
     except ValueError as exc:
@@ -459,11 +459,11 @@ def get_spouse_branches(stt_lien_ket: Optional[int] = Query(None), user: dict = 
 
 
 @app.post("/api/spouse-branches")
-def create_spouse_branch_member(payload: SpouseBranchPayload, user: dict = Depends(require_editor)):
+def create_spouse_branch_member(payload: SpouseBranchPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_editor)):
     _require_node_permission(user, target_stt=payload.stt_lien_ket)
     try:
         item = svc.add_spouse_branch_member(payload.model_dump())
-        svc.append_audit_log(user["email"], "Thêm nhánh phối ngẫu", f"#{payload.stt_lien_ket} · {payload.ho_ten}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Thêm nhánh phối ngẫu", f"#{payload.stt_lien_ket} · {payload.ho_ten}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
         _sync_viewer()
         return {"status": "ok", "item": item, "message": f"Đã thêm '{payload.ho_ten}' vào nhánh phối ngẫu."}
     except ValueError as exc:
@@ -473,7 +473,7 @@ def create_spouse_branch_member(payload: SpouseBranchPayload, user: dict = Depen
 
 
 @app.post("/api/spouse-branches/link")
-def link_spouse_branch_member(payload: SpouseLinkPayload, user: dict = Depends(require_editor)):
+def link_spouse_branch_member(payload: SpouseLinkPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_editor)):
     _require_node_permission(user, target_stt=payload.stt_lien_ket)
     try:
         item = svc.link_existing_spouse_member(
@@ -483,7 +483,7 @@ def link_spouse_branch_member(payload: SpouseLinkPayload, user: dict = Depends(r
             quan_he=payload.quan_he or "",
             ghi_chu_lien_ket=payload.ghi_chu_lien_ket or "",
         )
-        svc.append_audit_log(user["email"], "Liên kết nhánh phối ngẫu", f"ID {payload.id_ngoai} ↔ #{payload.stt_lien_ket}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Liên kết nhánh phối ngẫu", f"ID {payload.id_ngoai} ↔ #{payload.stt_lien_ket}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
         _sync_viewer()
         return {"status": "ok", "item": item, "message": f"Đã liên kết '{item['ho_ten']}' vào nhánh #{payload.stt_lien_ket}."}
     except ValueError as exc:
@@ -493,7 +493,7 @@ def link_spouse_branch_member(payload: SpouseLinkPayload, user: dict = Depends(r
 
 
 @app.put("/api/spouse-branches/{member_id}")
-def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, user: dict = Depends(require_editor)):
+def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_editor)):
     existing = next((x for x in svc.load_spouse_branches() if x["id"] == member_id), None)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
@@ -519,7 +519,7 @@ def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, user
 
     try:
         item = svc.update_spouse_branch_member(member_id, payload.model_dump(), update_link_only=update_link_only)
-        svc.append_audit_log(user["email"], "Sửa nhánh phối ngẫu", f"ID {member_id} · {payload.ho_ten}", f"#{scope_stt}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Sửa nhánh phối ngẫu", f"ID {member_id} · {payload.ho_ten}", f"#{scope_stt}")
         _sync_viewer()
         return {"status": "ok", "item": item, "message": f"Đã cập nhật '{payload.ho_ten}'."}
     except ValueError as exc:
@@ -529,7 +529,7 @@ def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, user
 
 
 @app.delete("/api/spouse-branches/{member_id}")
-def remove_spouse_branch_member(member_id: int, stt_lien_ket: Optional[int] = Query(None), user: dict = Depends(require_editor)):
+def remove_spouse_branch_member(member_id: int, background_tasks: BackgroundTasks, stt_lien_ket: Optional[int] = Query(None), user: dict = Depends(require_editor)):
     existing = next((x for x in svc.load_spouse_branches() if x["id"] == member_id), None)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
@@ -538,7 +538,7 @@ def remove_spouse_branch_member(member_id: int, stt_lien_ket: Optional[int] = Qu
     try:
         res = svc.delete_spouse_branch_member(member_id, stt_lien_ket=target_stt)
         action_lbl = "Gỡ liên kết nhánh phối ngẫu" if res.get("action") == "unlinked" else "Xóa nhánh phối ngẫu"
-        svc.append_audit_log(user["email"], action_lbl, f"ID {member_id} · {existing['ho_ten']}", f"#{target_stt}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], action_lbl, f"ID {member_id} · {existing['ho_ten']}", f"#{target_stt}")
         _sync_viewer()
         msg = (
             f"Đã gỡ liên kết '{existing['ho_ten']}' khỏi nhánh #{target_stt} (hồ sơ vẫn giữ cho {res['remaining_links']} nhánh khác)."
@@ -555,10 +555,10 @@ def remove_spouse_branch_member(member_id: int, stt_lien_ket: Optional[int] = Qu
 
 
 @app.post("/api/deaths")
-def create_death(payload: DeathPayload, user: dict = Depends(require_super_admin)):
+def create_death(payload: DeathPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_super_admin)):
     try:
         row_idx = svc.add_death(payload.model_dump())
-        svc.append_audit_log(user["email"], "Thêm ngày giỗ", f"{payload.ten}", f"{payload.ngay_str}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Thêm ngày giỗ", f"{payload.ten}", f"{payload.ngay_str}")
         _sync_viewer()
         return {"status": "ok", "row_idx": row_idx, "message": f"Đã thêm ngày giỗ '{payload.ten}'."}
     except ValueError as exc:
@@ -568,10 +568,10 @@ def create_death(payload: DeathPayload, user: dict = Depends(require_super_admin
 
 
 @app.put("/api/deaths/{row_idx}")
-def edit_death(row_idx: int, payload: DeathPayload, user: dict = Depends(require_super_admin)):
+def edit_death(row_idx: int, payload: DeathPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_super_admin)):
     try:
         svc.update_death(row_idx, payload.model_dump())
-        svc.append_audit_log(user["email"], "Sửa ngày giỗ", f"Dòng {row_idx} · {payload.ten}", f"{payload.ngay_str}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Sửa ngày giỗ", f"Dòng {row_idx} · {payload.ten}", f"{payload.ngay_str}")
         _sync_viewer()
         return {"status": "ok", "message": f"Đã cập nhật ngày giỗ '{payload.ten}'."}
     except ValueError as exc:
@@ -581,10 +581,10 @@ def edit_death(row_idx: int, payload: DeathPayload, user: dict = Depends(require
 
 
 @app.delete("/api/deaths/{row_idx}")
-def remove_death(row_idx: int, user: dict = Depends(require_super_admin)):
+def remove_death(row_idx: int, background_tasks: BackgroundTasks, user: dict = Depends(require_super_admin)):
     try:
         svc.delete_death(row_idx)
-        svc.append_audit_log(user["email"], "Xóa ngày giỗ", f"Dòng {row_idx}", "")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Xóa ngày giỗ", f"Dòng {row_idx}", "")
         _sync_viewer()
         return {"status": "ok", "message": "Đã xóa ngày giỗ."}
     except ValueError as exc:
@@ -642,7 +642,7 @@ def list_users_for_admin(user: dict = Depends(require_super_admin)):
 
 
 @app.put("/api/admin/users")
-def update_user_for_admin(payload: UserAccessPayload, user: dict = Depends(require_super_admin)):
+def update_user_for_admin(payload: UserAccessPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_super_admin)):
     try:
         updated = svc.update_user_access(
             email=payload.email,
@@ -652,7 +652,7 @@ def update_user_for_admin(payload: UserAccessPayload, user: dict = Depends(requi
             note=payload.note,
             row_idx=payload.row_idx,
         )
-        svc.append_audit_log(user["email"], "Xét duyệt thành viên", updated["email"], f"{updated['role']} • {updated['status']}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Xét duyệt thành viên", updated["email"], f"{updated['role']} • {updated['status']}")
         return {"status": "ok", "user": updated, "message": f"Đã cập nhật '{updated['name']}' ({updated['role']} - {updated['status']})."}
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -661,12 +661,12 @@ def update_user_for_admin(payload: UserAccessPayload, user: dict = Depends(requi
 
 
 @app.delete("/api/admin/users")
-def delete_user_for_admin(email: str = Query(...), row_idx: Optional[int] = Query(None), user: dict = Depends(require_super_admin)):
+def delete_user_for_admin(background_tasks: BackgroundTasks, email: str = Query(...), row_idx: Optional[int] = Query(None), user: dict = Depends(require_super_admin)):
     if email.strip().lower() == user["email"].strip().lower():
         raise HTTPException(status_code=400, detail="Không thể tự xóa tài khoản Admin đang đăng nhập.")
     try:
         svc.delete_user_record(email, row_idx=row_idx)
-        svc.append_audit_log(user["email"], "Xóa tài khoản truy cập", email, "")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Xóa tài khoản truy cập", email, "")
         return {"status": "ok", "message": f"Đã xóa tài khoản '{email}'."}
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
