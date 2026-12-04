@@ -6,7 +6,9 @@ sao lưu tự động, phân quyền người dùng và xuất bản HTML Public
 import os
 import re
 import json
+import time
 import shutil
+import threading
 from datetime import datetime
 import openpyxl
 from openpyxl.styles import Font, Alignment
@@ -589,6 +591,16 @@ def get_authorized_stt_set(user: dict, people: list):
 
 USER_SHEET_NAME = "nguoi_dung"
 USER_SHEET_HEADERS = ["Email", "Họ tên", "Vai trò", "Trạng thái", "Ghi chú"]
+_USER_SHEET_CACHE = {"ts": 0.0, "rows": None, "key": None}
+_USER_SHEET_CACHE_TTL = 60.0
+_USER_SHEET_CACHE_LOCK = threading.Lock()
+
+
+def _invalidate_user_cache():
+    with _USER_SHEET_CACHE_LOCK:
+        _USER_SHEET_CACHE["ts"] = 0.0
+        _USER_SHEET_CACHE["rows"] = None
+        _USER_SHEET_CACHE["key"] = None
 
 
 def _is_active_user_status(status: str) -> bool:
@@ -599,13 +611,34 @@ def _is_active_user_status(status: str) -> bool:
 
 
 def _read_user_sheet_rows(excel_path=EXCEL_PATH) -> list[list]:
-    if _use_gsheets(excel_path):
+    is_gs = _use_gsheets(excel_path)
+    cache_key = "gsheets" if is_gs else os.path.abspath(excel_path)
+    now = time.monotonic()
+    with _USER_SHEET_CACHE_LOCK:
+        if (
+            _USER_SHEET_CACHE["rows"] is not None
+            and _USER_SHEET_CACHE["key"] == cache_key
+            and (now - _USER_SHEET_CACHE["ts"]) < _USER_SHEET_CACHE_TTL
+        ):
+            return _USER_SHEET_CACHE["rows"]
+
+    if is_gs:
         try:
             ss = _get_gsheet_spreadsheet()
             ws = ss.worksheet(USER_SHEET_NAME)
-            return ws.get_all_values()
-        except Exception:
-            return []
+            rows = ws.get_all_values()
+            with _USER_SHEET_CACHE_LOCK:
+                _USER_SHEET_CACHE["ts"] = time.monotonic()
+                _USER_SHEET_CACHE["rows"] = rows
+                _USER_SHEET_CACHE["key"] = cache_key
+            return rows
+        except Exception as exc:
+            if "WorksheetNotFound" in type(exc).__name__:
+                return []
+            with _USER_SHEET_CACHE_LOCK:
+                if _USER_SHEET_CACHE["rows"] is not None and _USER_SHEET_CACHE["key"] == cache_key:
+                    return _USER_SHEET_CACHE["rows"]
+            raise RuntimeError(f"Lỗi tạm thời đọc sheet {USER_SHEET_NAME}: {exc}") from exc
     if not os.path.exists(excel_path):
         return []
     wb = openpyxl.load_workbook(excel_path, data_only=True)
@@ -746,6 +779,7 @@ def register_pending_user(email: str, name: str, note: str = "", excel_path=EXCE
         ws.append(new_row)
         wb.save(excel_path)
         wb.close()
+    _invalidate_user_cache()
     return {"email": norm_email, "name": new_row[name_col], "role": "Viewer", "status": "Chờ duyệt", "note": new_row[note_col]}
 
 
@@ -807,6 +841,7 @@ def update_user_access(
             ws.cell(target_row_idx, col_idx, val)
         wb.save(excel_path)
         wb.close()
+    _invalidate_user_cache()
     return {
         "email": norm_email,
         "name": str(current_row[name_col]).strip(),
@@ -841,12 +876,14 @@ def delete_user_record(email: str, row_idx: int | None = None, excel_path=EXCEL_
         ss = _get_gsheet_spreadsheet()
         ws = ss.worksheet(USER_SHEET_NAME)
         ws.delete_rows(target_row_idx)
+        _invalidate_user_cache()
         return True
     wb = openpyxl.load_workbook(excel_path)
     ws = wb[USER_SHEET_NAME]
     ws.delete_rows(target_row_idx, 1)
     wb.save(excel_path)
     wb.close()
+    _invalidate_user_cache()
     return True
 
 

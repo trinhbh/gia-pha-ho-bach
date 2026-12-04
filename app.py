@@ -99,7 +99,19 @@ def _get_current_user(request: Request, response: Response | None = None) -> Opt
     if not session_data:
         return None
     # Đối chiếu lại với sheet nguoi_dung để đảm bảo quyền vẫn còn hiệu lực
-    authorized = auth.check_authorized_email(session_data.get("email", ""))
+    # Nếu Google Sheets lỗi tạm thời (429 / timeout), giữ phiên từ token đã ký HMAC hợp lệ thay vì đăng xuất nhầm
+    try:
+        authorized = auth.check_authorized_email(session_data.get("email", ""))
+    except Exception as exc:
+        print(f"[auth] Lỗi tạm thời kiểm tra nguoi_dung, giữ phiên từ token đã ký: {exc}")
+        role_val = session_data.get("role") or "Viewer"
+        authorized = {
+            "email": session_data.get("email", ""),
+            "name": session_data.get("name", ""),
+            "role": role_val,
+            "allowed_cans": svc.parse_allowed_cans(role_val),
+            "allowed_nodes": svc.parse_allowed_nodes(role_val),
+        }
     if not authorized:
         return None
     user_info = {
