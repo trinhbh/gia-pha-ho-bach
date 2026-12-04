@@ -3024,22 +3024,22 @@
                             </select>
                         </td>
                         <td style="text-align:right; white-space:nowrap;">
-                            ${isPending ? `<button type="button" class="btn btn-primary btn-sm" onclick="saveAdminUserRow('${safeEmail}', ${idx}, 'Hoạt động')">✅ Duyệt</button>` : ""}
-                            <button type="button" class="btn btn-blue btn-sm" onclick="saveAdminUserRow('${safeEmail}', ${idx})">💾 Lưu</button>
-                            <button type="button" class="btn btn-danger btn-sm" onclick="deleteAdminUserRow('${safeEmail}')">🗑️</button>
+                            ${isPending ? `<button type="button" class="btn btn-primary btn-sm" onclick="saveAdminUserRow('${safeEmail}', ${idx}, ${u.row_idx}, 'Hoạt động')">✅ Duyệt</button>` : ""}
+                            <button type="button" class="btn btn-blue btn-sm" onclick="saveAdminUserRow('${safeEmail}', ${idx}, ${u.row_idx})">💾 Lưu</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="deleteAdminUserRow('${safeEmail}', ${u.row_idx})">🗑️</button>
                         </td>
                     </tr>
                 `;
             }).join("") + `<datalist id="rolePresets"><option value="Viewer"></option><option value="Editor Can 1"></option><option value="Editor Can 2"></option><option value="Editor Can 3"></option><option value="Editor Can 4"></option><option value="Admin"></option></datalist>`;
         }
 
-        async function saveAdminUserRow(email, idx, forceStatus = null) {
+        async function saveAdminUserRow(email, idx, rowIdx, forceStatus = null) {
             const role = document.getElementById(`u_role_${idx}`)?.value.trim() || "Viewer";
             const status = forceStatus || document.getElementById(`u_status_${idx}`)?.value || "Hoạt động";
             const res = await fetch("/api/admin/users", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, role, status }),
+                body: JSON.stringify({ email, role, status, row_idx: rowIdx }),
             });
             const data = await res.json();
             if (!res.ok) {
@@ -3050,9 +3050,9 @@
             await loadAdminUsers();
         }
 
-        async function deleteAdminUserRow(email) {
+        async function deleteAdminUserRow(email, rowIdx) {
             if (!confirm(`Xóa tài khoản "${email}" khỏi danh sách truy cập?`)) return;
-            const res = await fetch(`/api/admin/users?email=${encodeURIComponent(email)}`, { method: "DELETE" });
+            const res = await fetch(`/api/admin/users?email=${encodeURIComponent(email)}&row_idx=${rowIdx}`, { method: "DELETE" });
             const data = await res.json();
             if (!res.ok) {
                 showToast(data.detail || "Không thể xóa", "error");

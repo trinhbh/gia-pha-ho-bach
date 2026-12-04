@@ -75,6 +75,7 @@ class UserAccessPayload(BaseModel):
     status: str = "Hoạt động"
     name: Optional[str] = None
     note: Optional[str] = None
+    row_idx: Optional[int] = None
 
 
 def _set_session_cookie(response: Response, request: Request, user_info: dict):
@@ -635,6 +636,7 @@ def update_user_for_admin(payload: UserAccessPayload, user: dict = Depends(requi
             status=payload.status,
             name=payload.name,
             note=payload.note,
+            row_idx=payload.row_idx,
         )
         svc.append_audit_log(user["email"], "Xét duyệt thành viên", updated["email"], f"{updated['role']} • {updated['status']}")
         return {"status": "ok", "user": updated, "message": f"Đã cập nhật '{updated['name']}' ({updated['role']} - {updated['status']})."}
@@ -645,11 +647,11 @@ def update_user_for_admin(payload: UserAccessPayload, user: dict = Depends(requi
 
 
 @app.delete("/api/admin/users")
-def delete_user_for_admin(email: str = Query(...), user: dict = Depends(require_super_admin)):
+def delete_user_for_admin(email: str = Query(...), row_idx: Optional[int] = Query(None), user: dict = Depends(require_super_admin)):
     if email.strip().lower() == user["email"].strip().lower():
         raise HTTPException(status_code=400, detail="Không thể tự xóa tài khoản Admin đang đăng nhập.")
     try:
-        svc.delete_user_record(email)
+        svc.delete_user_record(email, row_idx=row_idx)
         svc.append_audit_log(user["email"], "Xóa tài khoản truy cập", email, "")
         return {"status": "ok", "message": f"Đã xóa tài khoản '{email}'."}
     except ValueError as exc:

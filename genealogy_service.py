@@ -755,6 +755,7 @@ def update_user_access(
     status: str,
     name: str | None = None,
     note: str | None = None,
+    row_idx: int | None = None,
     excel_path=EXCEL_PATH,
 ) -> dict:
     """Cập nhật vai trò / trạng thái tài khoản trong sheet 'nguoi_dung'."""
@@ -767,9 +768,17 @@ def update_user_access(
     current_row = None
     for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
         if len(row) > email_col and str(row[email_col] or "").strip().lower() == norm_email:
+            if row_idx is not None and r_offset != int(row_idx):
+                continue
             target_row_idx = r_offset
             current_row = list(row)
             break
+    if target_row_idx is None and row_idx is not None:
+        for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
+            if len(row) > email_col and str(row[email_col] or "").strip().lower() == norm_email:
+                target_row_idx = r_offset
+                current_row = list(row)
+                break
     if not target_row_idx or current_row is None:
         raise ValueError(f"Không tìm thấy tài khoản '{norm_email}' trong sheet 'nguoi_dung'.")
 
@@ -807,7 +816,7 @@ def update_user_access(
     }
 
 
-def delete_user_record(email: str, excel_path=EXCEL_PATH) -> bool:
+def delete_user_record(email: str, row_idx: int | None = None, excel_path=EXCEL_PATH) -> bool:
     """Xóa một tài khoản khỏi sheet 'nguoi_dung'."""
     norm_email = str(email or "").strip().lower()
     rows = _read_user_sheet_rows(excel_path=excel_path)
@@ -817,8 +826,15 @@ def delete_user_record(email: str, excel_path=EXCEL_PATH) -> bool:
     target_row_idx = None
     for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
         if len(row) > email_col and str(row[email_col] or "").strip().lower() == norm_email:
+            if row_idx is not None and r_offset != int(row_idx):
+                continue
             target_row_idx = r_offset
             break
+    if target_row_idx is None and row_idx is not None:
+        for r_offset, row in enumerate(rows[start_idx:], start=start_idx + 1):
+            if len(row) > email_col and str(row[email_col] or "").strip().lower() == norm_email:
+                target_row_idx = r_offset
+                break
     if not target_row_idx:
         raise ValueError(f"Không tìm thấy tài khoản '{norm_email}'.")
     if _use_gsheets(excel_path):
