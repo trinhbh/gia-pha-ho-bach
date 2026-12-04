@@ -387,8 +387,7 @@
             <p id="headerSummary">Yêu cầu đăng nhập &amp; xét duyệt thành viên</p>
         </div>
         <div class="header-actions" style="align-items: center;">
-            <a href="/viewer" id="viewerTopLink" target="_blank" class="btn btn-light" style="display:none;">🌳 Xem Cây Phả Hệ</a>
-            <button class="btn btn-gold auth-only" onclick="quickExportHtml()">🚀 Xuất HTML Public (1-Click)</button>
+            <a href="/viewer" id="viewerTopLink" target="_blank" class="btn btn-light" style="display:none;">🌳 Mở Toàn Màn Hình</a>
             <div id="googleAuthArea"></div>
         </div>
     </header>
@@ -408,9 +407,9 @@
     </div>
 
     <div class="nav-tabs" id="mainNavTabs" style="display:none;">
-        <button class="tab-btn active" onclick="switchTab('tab-people', this)">👥 Quản Lý Nhân Đinh</button>
+        <button class="tab-btn active" id="tabPeopleBtn" onclick="switchTab('tab-people', this)">👥 Quản Lý Nhân Đinh</button>
         <button class="tab-btn" onclick="switchTab('tab-deaths', this)">📅 Quản Lý Lịch Kỵ Giỗ</button>
-        <button class="tab-btn" onclick="switchTab('tab-publish', this)">🌐 Xuất Bản Lên Internet</button>
+        <button class="tab-btn" id="tabExploreBtn" onclick="switchTab('tab-explore', this); ensureViewerLoaded();">🌳 Khai Thác Gia Phả</button>
         <button class="tab-btn" onclick="switchTab('tab-guide', this)">📖 Hướng Dẫn Sử Dụng</button>
         <button class="tab-btn" id="tabUsersBtn" style="display:none;" onclick="switchTab('tab-users', this); loadAdminUsers();">🛡️ Xét Duyệt Thành Viên <span id="pendingUsersBadge" style="display:none; background:#dc2626; color:#fff; border-radius:10px; padding:1px 7px; font-size:0.75rem; margin-left:4px;">0</span></button>
     </div>
@@ -527,35 +526,17 @@
             </div>
         </div>
 
-        <!-- TAB 3: XUẤT BẢN -->
-        <div id="tab-publish" class="tab-pane">
-            <div class="card">
-                <h2 style="color: var(--primary); margin-bottom: 8px;">🌐 Xuất File HTML Độc Lập Để Public Lên Internet</h2>
-                <p style="color: var(--muted); font-size: 0.92rem;">
-                    Hệ thống sẽ đóng gói toàn bộ dữ liệu gia phả, cây phả hệ, tra cứu và lịch kỵ giỗ vào <strong>1 file HTML duy nhất</strong> (không cần máy chủ Python khi đưa lên mạng).
-                </p>
-
-                <label class="checkbox-row">
-                    <input type="checkbox" id="hidePrivateToggle">
-                    <span><strong>Ẩn thông tin riêng tư (Số điện thoại, Link Facebook, Nơi ở hiện tại)</strong> trong bản HTML Public để bảo mật cho con cháu đang sống khi đăng công khai lên Internet.</span>
-                </label>
-
-                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px;">
-                    <button class="btn btn-gold auth-only" onclick="exportHtmlFromTab()">🚀 Xuất Bản HTML Public Ngay</button>
-                    <a href="/api/download-html" class="btn btn-green">⬇️ Tải về file index.html</a>
-                    <a href="/public-preview" target="_blank" class="btn btn-blue">👁️ Xem trước bản Public</a>
+        <!-- TAB 3: KHAI THÁC GIA PHẢ ĐẦY ĐỦ (CÂY PHẢ HỆ • LỊCH KỴ GIỖ • TÌM QUAN HỆ • THỐNG KÊ • BẢN ĐỒ) -->
+        <div id="tab-explore" class="tab-pane">
+            <div class="card" style="padding:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                    <span style="font-size:0.88rem; color:var(--muted);">🌳 Giao diện khai thác đầy đủ (Cây Phả Hệ • Danh sách • Lịch Kỵ Giỗ • Tìm Quan Hệ • Thống Kê • Bản Đồ Mộ Phần) — chỉ dành cho thành viên đã được duyệt.</span>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" class="btn btn-light btn-sm" onclick="reloadViewerFrame()">🔄 Làm mới</button>
+                        <a href="/viewer" target="_blank" class="btn btn-blue btn-sm">↗ Mở tab mới</a>
+                    </div>
                 </div>
-                <div id="exportResultBox" style="margin-top: 14px; font-size: 0.9rem; color: var(--green); font-weight: 600;"></div>
-            </div>
-
-            <div class="card">
-                <h3 style="color: var(--primary); margin-bottom: 10px;">📖 Hướng dẫn đưa file HTML lên Internet miễn phí (2 phút)</h3>
-                <ol class="guide-list">
-                    <li>Bấm nút <strong>Xuất Bản HTML Public Ngay</strong> và bấm <strong>Tải về file index.html</strong>.</li>
-                    <li><strong>Cách 1 (Nhanh nhất - Netlify Drop):</strong> Truy cập <a href="https://app.netlify.com/drop" target="_blank" rel="noopener noreferrer">app.netlify.com/drop</a>, kéo thả thư mục chứa file <code>index.html</code> vào là có ngay link web công khai.</li>
-                    <li><strong>Cách 2 (GitHub Pages):</strong> Tạo một repository trên GitHub, tải file <code>index.html</code> lên rồi bật <em>Settings → Pages → Deploy from branch</em>.</li>
-                    <li>Mỗi lần sau này có thêm/sửa con cháu trên Web Python này, chỉ cần bấm xuất lại file <code>index.html</code> và cập nhật đè lên là xong.</li>
-                </ol>
+                <iframe id="viewerFrame" src="about:blank" style="width:100%; height:82vh; min-height:680px; border:1px solid var(--border); border-radius:10px; background:#fff;"></iframe>
             </div>
         </div>
 
@@ -676,12 +657,11 @@
             </div>
 
             <div class="card">
-                <h3 style="color: var(--primary); margin-bottom: 10px;">5. Kiểm tra dữ liệu, Nhật ký & Xuất bản sang GitHub Pages</h3>
+                <h3 style="color: var(--primary); margin-bottom: 10px;">5. Kiểm tra dữ liệu &amp; Nhật ký thay đổi</h3>
                 <ul class="guide-list">
-                    <li><strong>🩺 Kiểm tra sức khỏe dữ liệu & 📜 Nhật ký thay đổi:</strong> Hỗ trợ rà soát lỗi trùng <code>STT</code>, thiếu liên kết Cha, bất thường năm sinh/mất và tự động ghi nhật ký thêm/sửa/xóa vào sheet <code>lich_su</code>.</li>
-                    <li><strong>Tự động đồng bộ hàng ngày:</strong> Hệ thống GitHub Actions tự động kéo <code>index.html</code> mới nhất từ Render sang trang công khai <strong><a href="https://trinhbh.github.io/gia-pha-ho-bach/" target="_blank" rel="noopener noreferrer" style="color: var(--primary);">https://trinhbh.github.io/gia-pha-ho-bach/</a></strong> vào <strong>08:00 sáng hàng ngày</strong>.</li>
-                    <li><strong>Đồng bộ ngay lập tức:</strong> Sau khi sửa dữ liệu trên Render, có thể vào tab <strong>Actions</strong> trên GitHub → chọn <em>Dong bo index.html tu Render sang GitHub Pages</em> → bấm <strong>Run workflow</strong> (có tùy chọn ẩn SĐT/Facebook/Địa chỉ).</li>
-                    <li><strong>Tải thủ công & Xuất GEDCOM:</strong> Tại tab <strong>🌐 Xuất Bản Lên Internet</strong>, tích chọn <em>Ẩn thông tin riêng tư</em> (nếu cần) rồi bấm <strong>⬇️ Tải về file index.html</strong> hoặc xuất file phả hệ chuẩn quốc tế <strong>GEDCOM (.ged)</strong>.</li>
+                    <li><strong>🩺 Kiểm tra sức khỏe dữ liệu:</strong> Hỗ trợ rà soát lỗi trùng <code>STT</code>, thiếu liên kết Cha, bất thường năm sinh/mất và lỗi liên kết nhánh phối ngẫu.</li>
+                    <li><strong>📜 Nhật ký thay đổi:</strong> Tự động ghi nhận lịch sử đăng ký, xét duyệt và thêm/sửa/xóa dữ liệu vào sheet <code>lich_su</code>.</li>
+                    <li><strong>🌳 Khai thác gia phả bảo mật:</strong> Tab <strong>🌳 Khai Thác Gia Phả</strong> (tương tự giao diện tra cứu đầy đủ) chỉ mở cho các tài khoản đã được Admin xét duyệt; chức năng xuất/tải file HTML ra ngoài đã được tắt để bảo vệ thông tin dòng họ.</li>
                 </ul>
             </div>
         </div>
@@ -2633,27 +2613,18 @@
             await loadData();
         }
 
-        async function exportHtml(hidePrivate) {
-            const res = await fetch("/api/export-html", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ hide_private: hidePrivate }),
-            });
-            const data = await res.json();
-            if (!res.ok) {
-                showToast(data.detail || "Lỗi xuất HTML", "error");
-                return;
-            }
-            showToast(data.message, "success");
-            const box = document.getElementById("exportResultBox");
-            if (box) {
-                box.textContent = `✅ ${data.message} — Đã tạo file ${data.file_name} (${hidePrivate ? "đã ẩn SĐT/Facebook/Địa chỉ" : "kèm đầy đủ thông tin"}).`;
+        function ensureViewerLoaded() {
+            if (!currentUser) return;
+            const frame = document.getElementById("viewerFrame");
+            if (frame && (!frame.getAttribute("src") || frame.getAttribute("src") === "about:blank")) {
+                frame.src = "/viewer";
             }
         }
 
-        function quickExportHtml() {
-            const hidePrivate = document.getElementById("hidePrivateToggle")?.checked || false;
-            exportHtml(hidePrivate);
+        function reloadViewerFrame() {
+            if (!currentUser) return;
+            const frame = document.getElementById("viewerFrame");
+            if (frame) frame.src = `/viewer?t=${Date.now()}`;
         }
 
         async function runHealthCheck() {
@@ -2765,11 +2736,6 @@
             await loadData();
         }
 
-        function exportHtmlFromTab() {
-            const hidePrivate = document.getElementById("hidePrivateToggle").checked;
-            exportHtml(hidePrivate);
-        }
-
         let currentUser = null;
         let authConfig = { facebook_app_id: "", google_client_id: "", storage_mode: "excel" };
         let _fbSdkInitialized = false;
@@ -2823,6 +2789,11 @@
                     </div>
                 `;
                 if (currentUser.is_super_admin) loadAdminUsers(true);
+                if (currentUser.is_viewer) {
+                    const exploreBtn = document.getElementById("tabExploreBtn");
+                    if (exploreBtn) switchTab("tab-explore", exploreBtn);
+                    ensureViewerLoaded();
+                }
             } else {
                 if (banner) banner.style.display = "none";
                 document.getElementById("headerSummary").textContent = "Yêu cầu đăng nhập & xét duyệt thành viên";
@@ -3066,6 +3037,8 @@
             await fetch("/api/auth/logout", { method: "POST" });
             currentUser = null;
             appData = null;
+            const frame = document.getElementById("viewerFrame");
+            if (frame) frame.src = "about:blank";
             renderAuthUI();
             showToast("Đã đăng xuất.", "success");
         }

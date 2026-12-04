@@ -592,30 +592,17 @@ def extract_addresses_tool(user: dict = Depends(require_editor)):
 
 @app.post("/api/export-html")
 def export_html(payload: ExportPayload, user: dict = Depends(require_editor)):
-    try:
-        write_disk = not svc.is_gsheets_enabled()
-        if write_disk:
-            svc.export_public_html(output_path=svc.HTML_TEMPLATE_PATH, hide_private=False, write_to_disk=True)
-            index_path = os.path.join(BASE_DIR, "index.html")
-            svc.export_public_html(output_path=index_path, hide_private=payload.hide_private, write_to_disk=True)
-        result = svc.export_public_html(output_path=svc.PUBLIC_HTML_PATH, hide_private=payload.hide_private, write_to_disk=write_disk)
-        return {
-            "status": "ok",
-            "message": f"Đã xuất bản thành công! ({result['people_count']} nhân đinh, {result['deaths_count']} ngày giỗ)",
-            "file_name": "index.html",
-            "hide_private": payload.hide_private,
-        }
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    raise HTTPException(
+        status_code=410,
+        detail="Chức năng Xuất HTML Public đã được tắt để bảo mật dữ liệu dòng họ.",
+    )
 
 
 @app.get("/api/download-html")
 def download_public_html(hide_private: bool = Query(False), user: dict = Depends(require_viewer)):
-    result = svc.export_public_html(output_path=svc.PUBLIC_HTML_PATH, hide_private=hide_private, write_to_disk=False)
-    return Response(
-        content=result["html_content"].encode("utf-8"),
-        media_type="text/html; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="index.html"'},
+    raise HTTPException(
+        status_code=410,
+        detail="Chức năng Tải HTML Public đã được tắt để bảo mật dữ liệu dòng họ.",
     )
 
 
