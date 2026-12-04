@@ -9,7 +9,7 @@ Web Quản Trị Gia Phả Họ Bạch (FastAPI)
 import os
 from typing import Optional, Union
 from fastapi import FastAPI, HTTPException, Query, Request, Response, Depends
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
 import genealogy_service as svc
@@ -194,7 +194,22 @@ def _sync_viewer():
 
 
 @app.get("/", response_class=HTMLResponse)
-def serve_admin():
+def serve_home(request: Request):
+    if _get_current_user(request):
+        return RedirectResponse(url="/viewer", status_code=302)
+    if not os.path.exists(ADMIN_TEMPLATE_PATH):
+        raise HTTPException(status_code=404, detail="Không tìm thấy giao diện đăng nhập templates/admin.html")
+    with open(ADMIN_TEMPLATE_PATH, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def serve_admin(request: Request):
+    user = _get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/", status_code=302)
+    if user.get("is_viewer"):
+        return RedirectResponse(url="/viewer", status_code=302)
     if not os.path.exists(ADMIN_TEMPLATE_PATH):
         raise HTTPException(status_code=404, detail="Không tìm thấy giao diện quản trị templates/admin.html")
     with open(ADMIN_TEMPLATE_PATH, "r", encoding="utf-8") as f:

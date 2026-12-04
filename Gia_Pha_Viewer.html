@@ -1652,6 +1652,7 @@
       <span class="badge" id="badgeGenCount">🌳 9 Thế hệ tiếp nối</span>
       <span class="badge">🛡️ Trạng nguyên Bạch Liêu (1236 - 1315)</span>
     </div>
+    <div id="viewerUserBar" class="no-print" style="display:none; margin-top:12px; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap;"></div>
   </header>
 
   <div class="nav-wrapper">
@@ -9087,6 +9088,36 @@
       URL.revokeObjectURL(a.href);
     }
 
+    async function initViewerAuthBar() {
+      const bar = document.getElementById("viewerUserBar");
+      if (!bar || !location.protocol.startsWith("http")) return;
+      try {
+        const res = await fetch("/api/auth/me", { credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.authenticated || !data.user) return;
+        const u = data.user;
+        const adminBtn = !u.is_viewer
+          ? `<a href="/admin" style="display:inline-flex; align-items:center; gap:5px; background:#f59e0b; color:#1f2937; text-decoration:none; padding:6px 14px; border-radius:20px; font-weight:700; font-size:0.84rem; box-shadow:0 2px 6px rgba(0,0,0,0.2);">⚙️ Trang Quản Trị</a>`
+          : "";
+        bar.innerHTML = `
+          <span style="display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.28); color:#fff; padding:5px 12px; border-radius:20px; font-size:0.83rem;">
+            👤 <strong>${escapeHtml(u.name || u.email || "")}</strong> (${escapeHtml(u.role || "Viewer")})
+          </span>
+          ${adminBtn}
+          <button type="button" onclick="viewerLogout()" style="background:rgba(255,255,255,0.92); color:#7b1e1e; border:none; padding:6px 12px; border-radius:20px; font-weight:600; font-size:0.82rem; cursor:pointer;">Đăng xuất</button>
+        `;
+        bar.style.display = "flex";
+      } catch (e) {}
+    }
+
+    async function viewerLogout() {
+      try {
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      } catch (e) {}
+      window.location.href = "/";
+    }
+
     window.onload = function () {
       updateDynamicStats();
       switchTreeViewMode(window.innerWidth <= 768 ? 'vtree' : 'graph');
@@ -9095,6 +9126,7 @@
       initTreePan();
       renderTable(people);
       renderCalendar();
+      initViewerAuthBar();
     };
   </script>
 </body>

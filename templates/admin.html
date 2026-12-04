@@ -387,7 +387,7 @@
             <p id="headerSummary">Yêu cầu đăng nhập &amp; xét duyệt thành viên</p>
         </div>
         <div class="header-actions" style="align-items: center;">
-            <a href="/viewer" id="viewerTopLink" target="_blank" class="btn btn-light" style="display:none;">🌳 Mở Toàn Màn Hình</a>
+            <a href="/viewer" id="viewerTopLink" class="btn btn-light" style="display:none;">🌳 Về Cây Phả Hệ (/viewer)</a>
             <div id="googleAuthArea"></div>
         </div>
     </header>
@@ -407,9 +407,9 @@
     </div>
 
     <div class="nav-tabs" id="mainNavTabs" style="display:none;">
-        <button class="tab-btn active" id="tabExploreBtn" onclick="switchTab('tab-explore', this); ensureViewerLoaded();">🌳 Khai Thác Gia Phả</button>
-        <button class="tab-btn" id="tabPeopleBtn" onclick="switchTab('tab-people', this)">👥 Quản Lý Nhân Đinh</button>
+        <button class="tab-btn active" id="tabPeopleBtn" onclick="switchTab('tab-people', this)">👥 Quản Lý Nhân Đinh</button>
         <button class="tab-btn" id="tabDeathsBtn" onclick="switchTab('tab-deaths', this)">📅 Quản Lý Lịch Kỵ Giỗ</button>
+        <button class="tab-btn" id="tabExploreBtn" onclick="switchTab('tab-explore', this); ensureViewerLoaded();">🌳 Khai Thác Gia Phả</button>
         <button class="tab-btn" id="tabGuideBtn" onclick="switchTab('tab-guide', this)">📖 Hướng Dẫn Sử Dụng</button>
         <button class="tab-btn" id="tabUsersBtn" style="display:none;" onclick="switchTab('tab-users', this); loadAdminUsers();">🛡️ Xét Duyệt Thành Viên <span id="pendingUsersBadge" style="display:none; background:#dc2626; color:#fff; border-radius:10px; padding:1px 7px; font-size:0.75rem; margin-left:4px;">0</span></button>
     </div>
@@ -419,7 +419,7 @@
             <span>🔒 <strong>Chế độ Chỉ Xem:</strong> Tài khoản của bạn đang ở quyền Xem (Viewer).</span>
         </div>
         <!-- TAB 1: NHÂN ĐINH -->
-        <div id="tab-people" class="tab-pane">
+        <div id="tab-people" class="tab-pane active">
             <div class="card">
                 <div class="toolbar">
                     <div class="filters">
@@ -527,7 +527,7 @@
         </div>
 
         <!-- TAB 3: KHAI THÁC GIA PHẢ ĐẦY ĐỦ (CÂY PHẢ HỆ • LỊCH KỴ GIỖ • TÌM QUAN HỆ • THỐNG KÊ • BẢN ĐỒ) -->
-        <div id="tab-explore" class="tab-pane active">
+        <div id="tab-explore" class="tab-pane">
             <div class="card" style="padding:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                     <span style="font-size:0.88rem; color:var(--muted);">🌳 Giao diện khai thác đầy đủ (Cây Phả Hệ • Danh sách • Lịch Kỵ Giỗ • Tìm Quan Hệ • Thống Kê • Bản Đồ Mộ Phần) — chỉ dành cho thành viên đã được duyệt.</span>
@@ -2810,6 +2810,10 @@
             if (tabUsersBtn) tabUsersBtn.style.display = (currentUser && currentUser.is_super_admin) ? "inline-flex" : "none";
 
             if (isLoggedIn) {
+                if (window.location.pathname === "/" || currentUser.is_viewer) {
+                    window.location.replace("/viewer");
+                    return;
+                }
                 if (banner) banner.style.display = isEditor ? "none" : "flex";
                 const scopes = [];
                 if (currentUser.allowed_cans && currentUser.allowed_cans.length) scopes.push(currentUser.allowed_cans.join(", "));
@@ -2823,12 +2827,6 @@
                     </div>
                 `;
                 if (currentUser.is_super_admin) loadAdminUsers(true);
-                if (!renderAuthUI._defaultTabApplied || !isEditor) {
-                    const exploreBtn = document.getElementById("tabExploreBtn");
-                    if (exploreBtn) switchTab("tab-explore", exploreBtn);
-                    renderAuthUI._defaultTabApplied = true;
-                }
-                ensureViewerLoaded();
             } else {
                 renderAuthUI._defaultTabApplied = false;
                 loadData._hasLoadedOnce = false;
@@ -2927,6 +2925,10 @@
                 return;
             }
             currentUser = data.user;
+            if (window.location.pathname === "/") {
+                window.location.replace("/viewer");
+                return;
+            }
             renderAuthUI();
             await loadData();
             showToast(`Xin chào ${currentUser.name}!`, "success");
@@ -2978,6 +2980,10 @@
                 return;
             }
             currentUser = data.user;
+            if (window.location.pathname === "/") {
+                window.location.replace("/viewer");
+                return;
+            }
             renderAuthUI();
             await loadData();
             showToast(`Xin chào ${currentUser.name}!`, "success");
@@ -3078,6 +3084,10 @@
             appData = null;
             const frame = document.getElementById("viewerFrame");
             if (frame) frame.src = "about:blank";
+            if (window.location.pathname !== "/") {
+                window.location.replace("/");
+                return;
+            }
             renderAuthUI();
             showToast("Đã đăng xuất.", "success");
         }
