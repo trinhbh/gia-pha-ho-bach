@@ -569,7 +569,7 @@
             </div>
 
             <div class="card">
-                <h3 style="color: var(--primary); margin-bottom: 10px;">1. Xem & Tra cứu thông tin (Không cần đăng nhập)</h3>
+                <h3 style="color: var(--primary); margin-bottom: 10px;">1. Xem &amp; Tra cứu thông tin (Sau khi đăng nhập &amp; được Admin duyệt)</h3>
                 <ul class="guide-list">
                     <li><strong>Hai chế độ xem linh hoạt:</strong> Tại tab <strong>👥 Quản Lý Nhân Đinh</strong>, có thể chuyển nhanh giữa <strong>📋 Dạng Bảng</strong> (tìm kiếm theo tên, húy, SĐT, địa chỉ, năm sinh, ngày giỗ; lọc theo Can & Đời) và <strong>🌳 Dạng Cây</strong> (xem trực quan theo từng nhánh Can 1–4 hoặc Toàn Tộc, tìm nhanh & tự động mở nhánh tới kết quả).</li>
                     <li><strong>Xem sơ đồ cây đồ họa & tiện ích mở rộng:</strong> Bấm nút <strong>🌳 Xem Cây Phả Hệ</strong> ở góc trên bên phải để mở trang tra cứu đầy đủ:
@@ -585,18 +585,18 @@
             </div>
 
             <div class="card">
-                <h3 style="color: var(--primary); margin-bottom: 10px;">2. Đăng nhập Google / Facebook & Hướng dẫn cấp quyền (Admin / Theo Can / Theo Node)</h3>
+                <h3 style="color: var(--primary); margin-bottom: 10px;">2. Cổng Đăng Nhập (Google / Facebook), Xét Duyệt &amp; Phân Quyền Theo Nhánh</h3>
                 <ul class="guide-list">
-                    <li>Mặc định hệ thống ở chế độ <strong>🔒 Chỉ Xem</strong> để bảo vệ dữ liệu dòng họ.</li>
-                    <li>Để mở khóa các nút <strong>➕ Thêm</strong>, <strong>➕ Con</strong>, <strong>✏️ Sửa</strong>, <strong>🗑️ Xóa</strong> và <strong>🚀 Xuất HTML Public</strong>, bấm nút <strong>Đăng nhập bằng Google</strong> hoặc <strong>📘 Facebook</strong> ở góc trên bên phải.</li>
-                    <li><strong>Điều kiện cấp quyền:</strong> Địa chỉ Gmail (khi dùng Google) hoặc mã <code>fb:&lt;Facebook_ID&gt;</code> (khi dùng Facebook) phải có trong cột <code>Email</code> của sheet <strong><code>nguoi_dung</code></strong> trên Google Sheets (gồm các cột: <code>Email</code>, <code>Họ tên</code>, <code>Vai trò</code>, <code>Trạng thái</code>) với trạng thái <em>Hoạt động</em>.</li>
-                    <li><strong>Cách cấp quyền chi tiết đến từng Node (nhánh con cháu):</strong>
+                    <li><strong>🔐 Cổng xác thực bắt buộc:</strong> Toàn bộ dữ liệu gia phả trên web được khóa bảo vệ. Người dùng chưa đăng nhập hoặc chưa được duyệt chỉ thấy <strong>Cổng Xác Thực Thành Viên Họ Bạch</strong> (hỗ trợ đăng nhập bằng <strong>Google</strong> hoặc <strong>📘 Facebook</strong>).</li>
+                    <li><strong>⏳ Tự động gửi yêu cầu Chờ duyệt:</strong> Khi người thân mới đăng nhập lần đầu (có thể gõ thêm lời giới thiệu nhanh như <em>Con ông..., SĐT...</em>), hệ thống tự động ghi vào sheet <code>nguoi_dung</code> với vai trò <code>Viewer</code> và trạng thái <strong>Chờ duyệt</strong>.</li>
+                    <li><strong>🛡️ Xét duyệt &amp; cấp quyền ngay trên Web (chỉ Admin toàn quyền):</strong>
                         <ol style="margin-top: 6px; padding-left: 20px; line-height: 1.7;">
-                            <li>Tìm đến vị trí Cụ/Ông/Bà là <strong>gốc của nhánh</strong> cần giao quyền (trong Dạng Bảng hoặc Dạng Cây) và lấy số <strong><code>STT</code></strong> (ví dụ: <code>14</code>) hoặc <strong><code>Mã ĐD</code></strong> (ví dụ: <code>C1-D6-01</code>).</li>
-                            <li>Mở sheet <strong><code>nguoi_dung</code></strong> trên Google Sheets, điền Gmail hoặc <code>fb:&lt;ID&gt;</code> của người nhập liệu và nhập cột <strong><code>Vai trò</code></strong> theo bảng mẫu dưới đây.</li>
-                            <li>Người dùng chỉ cần tải lại trang (<code>F5</code>) hoặc đăng nhập lại để áp dụng quyền mới ngay lập tức.</li>
+                            <li>Admin mở tab <strong>🛡️ Xét Duyệt Thành Viên</strong> (có chấm đỏ báo số tài khoản đang chờ duyệt).</li>
+                            <li>Tại ô <strong>Vai trò</strong> của từng người, có thể chọn nhanh từ danh sách (<code>Viewer</code>, <code>Editor Can 1..4</code>, <code>Admin</code>) <strong>hoặc gõ chữ trực tiếp</strong> để phân quyền theo 1 hay nhiều nhánh con (xem bảng mẫu bên dưới).</li>
+                            <li>Bấm <strong>✅ Duyệt</strong> (hoặc đổi trạng thái rồi bấm <strong>💾 Lưu</strong>). Người dùng tải lại trang (<code>F5</code>) là vào khai thác được ngay.</li>
                         </ol>
                     </li>
+                    <li><strong>Tìm mã nhánh con để phân quyền:</strong> Mở tab <strong>Quản Lý Nhân Đinh</strong>, tìm đến Cụ/Ông/Bà là <strong>gốc của nhánh</strong> cần giao quyền để lấy số <strong><code>STT</code></strong> (ví dụ: <code>79</code>) hoặc <strong><code>Mã ĐD</code></strong> (ví dụ: <code>C2-D7-01</code>), rồi gõ vào ô <strong>Vai trò</strong> trong tab Xét Duyệt Thành Viên.</li>
                 </ul>
                 <div style="overflow-x: auto; margin-top: 10px;">
                     <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
@@ -624,18 +624,18 @@
                                 <td style="padding: 8px 10px;">Toàn quyền trên nhân đinh có <code>Mã ĐD = C1-D6-01</code> và <strong>toàn bộ con cháu bên dưới</strong>.</td>
                             </tr>
                             <tr style="border-bottom: 1px solid var(--border);">
-                                <td style="padding: 8px 10px;"><code>Editor Node 14, #28</code></td>
-                                <td style="padding: 8px 10px;">Kết hợp nhiều Node hoặc Can, ngăn cách nhau bằng <strong>dấu phẩy (<code>,</code>)</strong>.</td>
+                                <td style="padding: 8px 10px;"><code>Editor Node 14, #28, #79</code></td>
+                                <td style="padding: 8px 10px;">Phân quyền nhiều nhánh con cùng lúc hoặc kết hợp Can + Node, ngăn cách bằng <strong>dấu phẩy (<code>,</code>)</strong>.</td>
                             </tr>
                             <tr>
                                 <td style="padding: 8px 10px;"><code>Viewer</code> <em>(hoặc để trống)</em></td>
-                                <td style="padding: 8px 10px;">Chỉ xem dữ liệu, ẩn toàn bộ nút thêm/sửa/xóa.</td>
+                                <td style="padding: 8px 10px;">Chỉ xem dữ liệu (có nút <strong>👁️ Xem</strong>, <strong>🌿 PN</strong> ở chế độ chỉ đọc và <strong>🌳 Xem Cây Phả Hệ</strong>); khóa toàn bộ nút thêm/sửa/xóa.</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
                 <p style="color: var(--muted); font-size: 0.86rem; margin-top: 10px; line-height: 1.55;">
-                    <strong>🛡️ Bảo vệ phạm vi tự động:</strong> Tài khoản phân quyền theo Node chỉ thấy nút <strong>➕ Con / ✏️ Sửa / 🗑️</strong> tại đúng nhánh của mình; mọi thao tác trên đời cha ông phía trên, nhánh khác hoặc gốc cây (<code>ID_CHA = 0</code>) đều bị khóa ở cả giao diện lẫn máy chủ. Để thu hồi quyền, chỉ cần đổi cột <code>Trạng thái</code> thành <em>Tạm khóa</em>.
+                    <strong>🛡️ Bảo vệ phạm vi tự động:</strong> Tài khoản phân quyền theo Node chỉ thấy nút <strong>➕ Con / ✏️ Sửa / 🗑️</strong> tại đúng các nhánh được cấp; các nhánh khác vẫn có nút <strong>👁️ Xem</strong> để tra cứu ở chế độ chỉ đọc nhưng mọi thao tác sửa/xóa đều bị khóa ở cả giao diện lẫn máy chủ. Để thu hồi quyền tức thì, chỉ cần đổi Trạng thái sang <em>Tạm khóa</em> hoặc bấm 🗑️ trong tab <strong>🛡️ Xét Duyệt Thành Viên</strong>.
                 </p>
             </div>
 
