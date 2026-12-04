@@ -1179,23 +1179,38 @@
 
         async function loadData() {
             if (!currentUser) return;
-            const res = await fetch("/api/data", { credentials: "same-origin" });
-            if (!res.ok) {
-                if (res.status === 401 || res.status === 403) {
-                    currentUser = null;
-                    renderAuthUI();
+            const summaryEl = document.getElementById("headerSummary");
+            const tbody = document.getElementById("peopleBody");
+            if (summaryEl) summaryEl.textContent = "⏳ Đang tải dữ liệu gia phả...";
+            if (tbody && (!appData || !Array.isArray(appData.people) || !appData.people.length)) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--muted); padding:20px;">⏳ Đang tải dữ liệu gia phả...</td></tr>`;
+            }
+            try {
+                const res = await fetch("/api/data", { credentials: "same-origin" });
+                if (!res.ok) {
+                    if (res.status === 401 || res.status === 403) {
+                        currentUser = null;
+                        renderAuthUI();
+                        return;
+                    }
+                    showToast("Không tải được dữ liệu gia phả", "error");
+                    if (summaryEl) summaryEl.textContent = "⚠️ Lỗi tải dữ liệu gia phả";
                     return;
                 }
-                showToast("Không tải được dữ liệu Excel", "error");
-                return;
+                appData = await res.json();
+                if (summaryEl) {
+                    summaryEl.textContent =
+                        `Thừa kế chuẩn xác ${appData.people.length} nhân đinh • ${appData.deaths.length} ngày kỵ giỗ (Nguồn: Danh_Sach_Nhan_Dinh_Ho_Bach.xlsx)`;
+                }
+                populateFatherDropdown();
+                renderPeople();
+                if (currentPeopleView === "tree") renderAdminTree();
+                renderDeaths();
+            } catch (err) {
+                console.error("loadData error:", err);
+                showToast("Lỗi kết nối khi tải dữ liệu gia phả.", "error");
+                if (summaryEl) summaryEl.textContent = "⚠️ Lỗi kết nối máy chủ";
             }
-            appData = await res.json();
-            document.getElementById("headerSummary").textContent =
-                `Thừa kế chuẩn xác ${appData.people.length} nhân đinh • ${appData.deaths.length} ngày kỵ giỗ (Nguồn: Danh_Sach_Nhan_Dinh_Ho_Bach.xlsx)`;
-            populateFatherDropdown();
-            renderPeople();
-            if (currentPeopleView === "tree") renderAdminTree();
-            renderDeaths();
         }
 
         let currentPeopleView = "table";
@@ -1810,7 +1825,7 @@
         }
 
         function canEditPerson(p) {
-            if (!currentUser || !p) return false;
+            if (!currentUser || currentUser.is_viewer || !p) return false;
             const editable = computeEditableSttSet();
             return editable === null || editable.has(p.stt);
         }
