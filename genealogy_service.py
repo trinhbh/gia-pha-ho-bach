@@ -500,31 +500,44 @@ def load_all_data(excel_path=EXCEL_PATH):
                 return copy.deepcopy(_DATA_CACHE["data"])
 
         ss = _get_gsheet_spreadsheet()
-        ws_all = ss.worksheet("Toàn bộ nhân đinh")
-        all_rows = ws_all.get_all_values()
+        all_rows = gio_rows = sb_rows = lk_rows = None
+        try:
+            batch = ss.values_batch_get([
+                "Toàn bộ nhân đinh!A1:Z",
+                "Bảng Kỵ Giỗ!A1:H",
+                f"{SPOUSE_BRANCH_SHEET_NAME}!A1:P",
+                f"{SPOUSE_LINK_SHEET_NAME}!A1:F",
+            ])
+            vrs = batch.get("valueRanges", [])
+            if len(vrs) == 4:
+                all_rows = vrs[0].get("values", [])
+                gio_rows = vrs[1].get("values", [])
+                sb_rows = vrs[2].get("values", [])
+                lk_rows = vrs[3].get("values", [])
+        except Exception:
+            all_rows = None
+
+        if all_rows is None:
+            ws_all = ss.worksheet("Toàn bộ nhân đinh")
+            all_rows = ws_all.get_all_values()
+            try:
+                gio_rows = ss.worksheet("Bảng Kỵ Giỗ").get_all_values()
+            except Exception:
+                gio_rows = []
+            try:
+                sb_rows = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME).get_all_values()
+            except Exception:
+                sb_rows = []
+            try:
+                lk_rows = ss.worksheet(SPOUSE_LINK_SHEET_NAME).get_all_values()
+            except Exception:
+                lk_rows = []
+
         indexed_people = [(idx + 1, row) for idx, row in enumerate(all_rows) if idx >= 4]
         records = _build_records_from_rows(indexed_people)
-
-        indexed_gio = []
-        try:
-            ws_gio = ss.worksheet("Bảng Kỵ Giỗ")
-            gio_rows = ws_gio.get_all_values()
-            indexed_gio = [(idx + 1, row) for idx, row in enumerate(gio_rows) if idx >= 4]
-        except Exception:
-            indexed_gio = []
-
-        sb_items = []
-        sb_links = []
-        try:
-            ws_sb = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
-            sb_items = _parse_spouse_branch_rows(ws_sb.get_all_values())
-        except Exception:
-            sb_items = []
-        try:
-            ws_lk = ss.worksheet(SPOUSE_LINK_SHEET_NAME)
-            sb_links = _parse_spouse_link_rows(ws_lk.get_all_values())
-        except Exception:
-            sb_links = []
+        indexed_gio = [(idx + 1, row) for idx, row in enumerate(gio_rows or []) if idx >= 4]
+        sb_items = _parse_spouse_branch_rows(sb_rows or [])
+        sb_links = _parse_spouse_link_rows(lk_rows or [])
         sb_items = _merge_members_and_links(sb_items, sb_links)
 
         gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records, spouse_branches=sb_items)
@@ -2082,10 +2095,18 @@ def _read_spouse_raw_tables(excel_path=EXCEL_PATH) -> tuple[list[dict], list[dic
     return items, links, has_link_sheet
 
 
+_BOOTSTRAPPED_KEYS = set()
+
+
 def ensure_spouse_links_bootstrapped(excel_path=EXCEL_PATH) -> int:
     """Khởi tạo sheet 'lien_ket_phoi_ngau' 1-1 từ 'nhanh_phoi_ngau' nếu chưa tồn tại hoặc trống."""
+    cache_key = "gsheets" if _use_gsheets(excel_path) else os.path.abspath(excel_path)
+    if cache_key in _BOOTSTRAPPED_KEYS:
+        return 1
+
     items, links, has_link_sheet = _read_spouse_raw_tables(excel_path=excel_path)
     if has_link_sheet and links:
+        _BOOTSTRAPPED_KEYS.add(cache_key)
         return len(links)
 
     seed_rows = [SPOUSE_LINK_HEADERS]
@@ -2110,6 +2131,7 @@ def ensure_spouse_links_bootstrapped(excel_path=EXCEL_PATH) -> int:
             ws_lk = ss.add_worksheet(title=SPOUSE_LINK_SHEET_NAME, rows=1000, cols=len(SPOUSE_LINK_HEADERS))
         ws_lk.clear()
         ws_lk.update(f"A1:F{len(seed_rows)}", seed_rows, value_input_option="USER_ENTERED")
+        _BOOTSTRAPPED_KEYS.add(cache_key)
         return len(seed_rows) - 1
 
     wb = openpyxl.load_workbook(excel_path)
@@ -2122,13 +2144,13 @@ def ensure_spouse_links_bootstrapped(excel_path=EXCEL_PATH) -> int:
         ws_lk.append(row)
     wb.save(excel_path)
     wb.close()
+    _BOOTSTRAPPED_KEYS.add(cache_key)
     return len(seed_rows) - 1
 
 
 def load_spouse_branches(stt_lien_ket: int | None = None, excel_path=EXCEL_PATH) -> list[dict]:
     """Đọc danh sách thành viên nhánh phối ngẫu; nếu truyền stt_lien_ket sẽ trả về đúng ngữ cảnh nhánh đó."""
-    items, links, _ = _read_spouse_raw_tables(excel_path=excel_path)
-    merged = _merge_members_and_links(items, links)
+    merged = load_all_data(excel_path=excel_path).get("spouse_branches", [])
     if stt_lien_ket is None:
         return merged
 

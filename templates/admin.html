@@ -2256,8 +2256,7 @@
                 return;
             }
             showToast(data.message, "success");
-            await loadSpouseBranchList(_sbCurrentPerson.stt);
-            await loadData();
+            await Promise.all([loadSpouseBranchList(_sbCurrentPerson.stt), loadData()]);
             _syncOpenPersonModalPhoiNgau(_sbCurrentPerson.stt);
         }
 
@@ -2439,8 +2438,7 @@
             }
             showToast(data.message, "success");
             resetSpouseBranchForm();
-            await loadSpouseBranchList(payload.stt_lien_ket);
-            await loadData();
+            await Promise.all([loadSpouseBranchList(payload.stt_lien_ket), loadData()]);
             _syncOpenPersonModalPhoiNgau(payload.stt_lien_ket);
         }
 
@@ -2476,8 +2474,10 @@
                 return;
             }
             showToast(data.message, "success");
-            if (_sbCurrentPerson) await loadSpouseBranchList(_sbCurrentPerson.stt);
-            await loadData();
+            await Promise.all([
+                _sbCurrentPerson ? loadSpouseBranchList(_sbCurrentPerson.stt) : Promise.resolve(),
+                loadData()
+            ]);
             if (_sbCurrentPerson) _syncOpenPersonModalPhoiNgau(_sbCurrentPerson.stt);
         }
 
