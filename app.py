@@ -292,6 +292,8 @@ class SpouseBranchPayload(BaseModel):
     stt_lien_ket: int
     ten_phoi_ngau: Optional[str] = ""
     quan_he: Optional[str] = ""
+    ghi_chu_lien_ket: Optional[str] = ""
+    update_link_only: Optional[bool] = False
     ho_ten: str
     gioi_tinh: Optional[str] = "Nam"
     id_cha_ngoai: Optional[int] = 0
@@ -303,6 +305,14 @@ class SpouseBranchPayload(BaseModel):
     dia_chi: Optional[str] = ""
     ghi_chu: Optional[str] = ""
     mo_phan_gps: Optional[str] = ""
+
+
+class SpouseLinkPayload(BaseModel):
+    id_ngoai: int
+    stt_lien_ket: int
+    ten_phoi_ngau: Optional[str] = ""
+    quan_he: Optional[str] = ""
+    ghi_chu_lien_ket: Optional[str] = ""
 
 
 @app.get("/api/spouse-branches")
@@ -328,15 +338,54 @@ def create_spouse_branch_member(payload: SpouseBranchPayload, user: dict = Depen
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@app.post("/api/spouse-branches/link")
+def link_spouse_branch_member(payload: SpouseLinkPayload, user: dict = Depends(require_editor)):
+    _require_node_permission(user, target_stt=payload.stt_lien_ket)
+    try:
+        item = svc.link_existing_spouse_member(
+            id_ngoai=payload.id_ngoai,
+            stt_lien_ket=payload.stt_lien_ket,
+            ten_phoi_ngau=payload.ten_phoi_ngau or "",
+            quan_he=payload.quan_he or "",
+            ghi_chu_lien_ket=payload.ghi_chu_lien_ket or "",
+        )
+        svc.append_audit_log(user["email"], "Liên kết nhánh phối ngẫu", f"ID {payload.id_ngoai} ↔ #{payload.stt_lien_ket}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
+        _sync_viewer()
+        return {"status": "ok", "item": item, "message": f"Đã liên kết '{item['ho_ten']}' vào nhánh #{payload.stt_lien_ket}."}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @app.put("/api/spouse-branches/{member_id}")
 def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, user: dict = Depends(require_editor)):
     existing = next((x for x in svc.load_spouse_branches() if x["id"] == member_id), None)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
-    _require_node_permission(user, target_stt=existing["stt_lien_ket"])
+
+    scope_stt = payload.stt_lien_ket or existing["stt_lien_ket"]
+    _require_node_permission(user, target_stt=scope_stt)
+
+    update_link_only = bool(payload.update_link_only)
+    if not update_link_only and _is_scoped_user(user):
+        people = svc.load_all_data()["people"]
+        allowed_set = svc.get_authorized_stt_set(user, people)
+        linked_stts = [lk["stt_lien_ket"] for lk in (existing.get("links") or [])] or [existing["stt_lien_ket"]]
+        if allowed_set is not None and any(s not in allowed_set for s in linked_stts):
+            personal_keys = ("ho_ten", "gioi_tinh", "id_cha_ngoai", "nam_sinh", "nam_mat", "ngay_gio", "mo_phan", "sdt", "dia_chi", "ghi_chu", "mo_phan_gps")
+            p_data = payload.model_dump()
+            changed_personal = any(str(p_data.get(k) or "").strip() != str(existing.get(k) or "").strip() for k in personal_keys)
+            if changed_personal:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Hồ sơ này đang dùng chung với nhánh khác ngoài phạm vi quyền của bạn; chỉ được sửa Quan hệ / Phối ngẫu cầu nối tại nhánh của bạn.",
+                )
+            update_link_only = True
+
     try:
-        item = svc.update_spouse_branch_member(member_id, payload.model_dump())
-        svc.append_audit_log(user["email"], "Sửa nhánh phối ngẫu", f"ID {member_id} · {payload.ho_ten}", f"#{existing['stt_lien_ket']}")
+        item = svc.update_spouse_branch_member(member_id, payload.model_dump(), update_link_only=update_link_only)
+        svc.append_audit_log(user["email"], "Sửa nhánh phối ngẫu", f"ID {member_id} · {payload.ho_ten}", f"#{scope_stt}")
         _sync_viewer()
         return {"status": "ok", "item": item, "message": f"Đã cập nhật '{payload.ho_ten}'."}
     except ValueError as exc:
@@ -346,16 +395,23 @@ def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, user
 
 
 @app.delete("/api/spouse-branches/{member_id}")
-def remove_spouse_branch_member(member_id: int, user: dict = Depends(require_editor)):
+def remove_spouse_branch_member(member_id: int, stt_lien_ket: Optional[int] = Query(None), user: dict = Depends(require_editor)):
     existing = next((x for x in svc.load_spouse_branches() if x["id"] == member_id), None)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
-    _require_node_permission(user, target_stt=existing["stt_lien_ket"])
+    target_stt = stt_lien_ket or existing["stt_lien_ket"]
+    _require_node_permission(user, target_stt=target_stt)
     try:
-        svc.delete_spouse_branch_member(member_id)
-        svc.append_audit_log(user["email"], "Xóa nhánh phối ngẫu", f"ID {member_id} · {existing['ho_ten']}", f"#{existing['stt_lien_ket']}")
+        res = svc.delete_spouse_branch_member(member_id, stt_lien_ket=target_stt)
+        action_lbl = "Gỡ liên kết nhánh phối ngẫu" if res.get("action") == "unlinked" else "Xóa nhánh phối ngẫu"
+        svc.append_audit_log(user["email"], action_lbl, f"ID {member_id} · {existing['ho_ten']}", f"#{target_stt}")
         _sync_viewer()
-        return {"status": "ok", "message": f"Đã xóa '{existing['ho_ten']}' khỏi nhánh phối ngẫu."}
+        msg = (
+            f"Đã gỡ liên kết '{existing['ho_ten']}' khỏi nhánh #{target_stt} (hồ sơ vẫn giữ cho {res['remaining_links']} nhánh khác)."
+            if res.get("action") == "unlinked"
+            else f"Đã xóa '{existing['ho_ten']}' khỏi nhánh phối ngẫu."
+        )
+        return {"status": "ok", **res, "message": msg}
     except ValueError as exc:
         msg = str(exc)
         status = 409 if "vẫn còn" in msg else 404

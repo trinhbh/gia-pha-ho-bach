@@ -6163,6 +6163,14 @@
     ];
     const spouseBranches = [];
 
+    function _getSbLinks(sb) {
+      if (!sb) return [];
+      if (Array.isArray(sb.links) && sb.links.length > 0) return sb.links;
+      return sb.stt_lien_ket
+        ? [{ stt_lien_ket: sb.stt_lien_ket, ten_phoi_ngau: sb.ten_phoi_ngau || "", quan_he: sb.quan_he || "", ghi_chu_lien_ket: sb.ghi_chu_lien_ket || "" }]
+        : [];
+    }
+
     // RENDER DANH SÁCH BẢNG
     function renderTable(list) {
       const tbody = document.getElementById("tableBody");
@@ -6410,9 +6418,11 @@
       const extraSpouseDeaths = [];
       if (includeSpouse && Array.isArray(spouseBranches)) {
         const pByStt = new Map(people.map(p => [p.stt, p]));
+        const directRe = /^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*\/\s*chồng)$/i;
         spouseBranches.forEach(sb => {
-          const isDirectSp = /^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*\/\s*chồng)$/i.test(String(sb.quan_he || "").trim());
-          if (isDirectSp) return;
+          const links = _getSbLinks(sb);
+          const hasDirect = links.some(lk => directRe.test(String(lk.quan_he || "").trim()));
+          if (hasDirect) return;
           const rawGio = (sb.ngay_gio || "").trim();
           if (!rawGio) return;
           const m = rawGio.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})/);
@@ -6420,18 +6430,26 @@
           const dNum = parseInt(m[1], 10);
           const mNum = parseInt(m[2], 10);
           if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31) return;
-          const linked = pByStt.get(sb.stt_lien_ket);
-          const linkedCanDoi = linked ? [linked.can, linked.doi].filter(Boolean).join(" - ") : "";
+          const canDoiList = [];
+          const ghiParts = [];
+          links.forEach(lk => {
+            const linked = pByStt.get(lk.stt_lien_ket);
+            const cd = linked ? [linked.can, linked.doi].filter(Boolean).join(" - ") : "";
+            if (cd && !canDoiList.includes(cd)) canDoiList.push(cd);
+            const relLabel = lk.quan_he || "Nhà vợ/chồng";
+            ghiParts.push(`${lk.ten_phoi_ngau ? `Nhánh ${lk.ten_phoi_ngau} · ` : ""}${linked ? `${relLabel} của #${linked.stt} ${linked.ten}` : relLabel}`);
+          });
+          const primaryRel = (links[0] && links[0].quan_he) || sb.quan_he || "Nhà vợ/chồng";
           extraSpouseDeaths.push({
             _sbId: sb.id,
             thang: mNum,
             ngay: String(dNum).padStart(2, "0"),
             ten: sb.ho_ten,
-            can: `${linkedCanDoi ? `${linkedCanDoi} • ` : ""}🌿 Bên ngoại (${sb.quan_he || "Nhà vợ/chồng"})`,
+            can: `${canDoiList.length ? `${canDoiList.join(" / ")} • ` : ""}🌿 Bên ngoại (${primaryRel})`,
             ngay_gio: rawGio,
             ngay_mat: "",
             nam_mat: sb.nam_mat || "",
-            ghi: `${sb.ten_phoi_ngau ? `Nhánh ${sb.ten_phoi_ngau} · ` : ""}${linked ? `Gắn với ${linked.ten}` : ""}${sb.mo_phan ? ` • Mộ: ${sb.mo_phan}` : ""}`
+            ghi: `${ghiParts.join(" | ")}${sb.mo_phan ? ` • Mộ: ${sb.mo_phan}` : ""}`
           });
         });
       }
@@ -6660,7 +6678,7 @@
                         ${escapeHtml(p.phoi_ngau || "Không ghi chép / Chưa lập gia thất")}
                     </div>
                     ${(() => {
-                      const sbList = (typeof spouseBranches !== "undefined" ? spouseBranches : []).filter(x => x.stt_lien_ket === p.stt);
+                      const sbList = (typeof spouseBranches !== "undefined" ? spouseBranches : []).filter(x => _getSbLinks(x).some(lk => lk.stt_lien_ket === p.stt));
                       if (!sbList.length) return "";
                       return `<div style="margin-top:8px;"><button type="button" class="branch-action-btn" style="background:#f0fdf4; border-color:#86efac; color:#15803d; padding:6px 12px;" onclick="openSpouseBranchViewModal(${p.stt})">🌿 Xem nhánh nhà vợ/chồng (${sbList.length} người)</button></div>`;
                     })()}
@@ -6676,8 +6694,23 @@
     }
 
     function openSpouseBranchViewModal(stt) {
-      const p = people.find(x => x.stt === Number(stt));
-      const list = (typeof spouseBranches !== "undefined" ? spouseBranches : []).filter(x => x.stt_lien_ket === Number(stt));
+      const targetStt = Number(stt);
+      const p = people.find(x => x.stt === targetStt);
+      const allSbs = typeof spouseBranches !== "undefined" ? spouseBranches : [];
+      const sbByIdAll = new Map(allSbs.map(x => [x.id, x]));
+      const pBySttAll = new Map(people.map(x => [x.stt, x]));
+      const list = [];
+      allSbs.forEach(x => {
+        const lk = _getSbLinks(x).find(l => l.stt_lien_ket === targetStt);
+        if (lk) {
+          list.push({
+            ...x,
+            ten_phoi_ngau: lk.ten_phoi_ngau || x.ten_phoi_ngau || "",
+            quan_he: lk.quan_he || x.quan_he || "",
+            _allLinks: _getSbLinks(x)
+          });
+        }
+      });
       const titleEl = document.getElementById("sbViewTitle");
       const subEl = document.getElementById("sbViewSubtitle");
       const bodyEl = document.getElementById("sbViewBody");
@@ -6713,6 +6746,16 @@
               nodes.map(n => {
                 const life = [n.nam_sinh ? `Sinh: ${n.nam_sinh}` : "", n.nam_mat ? `Mất: ${n.nam_mat}` : "", n.ngay_gio ? `Giỗ: ${n.ngay_gio}` : ""].filter(Boolean).join(" · ");
                 const extra = [n.mo_phan ? `Mộ: ${n.mo_phan}` : "", n.dia_chi ? `Nơi ở: ${n.dia_chi}` : "", n.sdt ? `SĐT: ${n.sdt}` : ""].filter(Boolean).join(" · ");
+                const parentOut = !ids.has(n.id_cha_ngoai) && n.id_cha_ngoai && sbByIdAll.has(n.id_cha_ngoai)
+                  ? `<div style="font-size:0.78rem; color:#0f766e; margin-top:2px;">👆 Cha/Mẹ bên ngoại: <strong>${escapeHtml(sbByIdAll.get(n.id_cha_ngoai).ho_ten)}</strong></div>`
+                  : "";
+                const otherLinks = (n._allLinks || []).filter(l => l.stt_lien_ket !== targetStt);
+                const crossHtml = otherLinks.length
+                  ? `<div style="margin-top:4px; font-size:0.78rem; color:#1d4ed8;">🔗 Cũng liên kết với: ${otherLinks.map(l => {
+                      const op = pBySttAll.get(l.stt_lien_ket);
+                      return op ? `<a href="#" onclick="event.preventDefault(); closeSpouseBranchViewModal(); openModal(${op.stt});" style="color:#1d4ed8; font-weight:600; text-decoration:underline;">#${op.stt} ${escapeHtml(op.ten)} (${escapeHtml(l.quan_he || "Liên kết")})</a>` : `#${l.stt_lien_ket}`;
+                    }).join(" · ")}</div>`
+                  : "";
                 const gps = parseGpsCoord(n.mo_phan_gps);
                 const gpsLink = gps ? `<div style="margin-top:3px;"><a href="https://www.google.com/maps?q=${gps.lat},${gps.lng}" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem; color:#1d4ed8; font-weight:600;">🗺️ Tọa độ mộ phần (${gps.lat}, ${gps.lng}) — Dẫn đường ↗</a></div>` : "";
                 return `
@@ -6723,9 +6766,11 @@
                         <span style="font-size:0.78rem; color:#475569; margin-left:6px;">(${escapeHtml(n.gioi_tinh || "Nam")}${n.quan_he ? ` · ${escapeHtml(n.quan_he)}` : ""})</span>
                       </div>
                     </div>
+                    ${parentOut}
                     ${life ? `<div style="font-size:0.82rem; color:#334155; margin-top:4px;">🕯️ ${escapeHtml(life)}</div>` : ""}
                     ${extra ? `<div style="font-size:0.8rem; color:#64748b; margin-top:2px;">📍 ${escapeHtml(extra)}</div>` : ""}
                     ${gpsLink}
+                    ${crossHtml}
                     ${n.ghi_chu ? `<div style="font-size:0.8rem; color:#475569; margin-top:4px; font-style:italic;">${escapeHtml(n.ghi_chu)}</div>` : ""}
                     ${renderSubTree(n.id, depth + 1)}
                   </li>
@@ -7479,8 +7524,9 @@
         const directRe = /^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*\/\s*chồng)$/i;
         const result = [];
         spouseBranches.forEach(sb => {
-          const p = byStt.get(sb.stt_lien_ket);
-          if (!p || !directRe.test(String(sb.quan_he || "").trim())) return;
+          const directLk = _getSbLinks(sb).find(lk => byStt.has(lk.stt_lien_ket) && directRe.test(String(lk.quan_he || "").trim()));
+          if (!directLk) return;
+          const p = byStt.get(directLk.stt_lien_ket);
           const deceased = this.isSpouseDeceased(sb);
           if (statusFilter === "ALIVE" && deceased) return;
           if (statusFilter === "DECEASED" && !deceased) return;
@@ -7492,7 +7538,7 @@
             linkedPerson: p,
             stt: p.stt,
             ma: p.ma || "",
-            ten: sb.ho_ten || sb.ten_phoi_ngau || "",
+            ten: sb.ho_ten || directLk.ten_phoi_ngau || sb.ten_phoi_ngau || "",
             gioi_tinh: gender,
             can: p.can || "",
             doi: p.doi || "",
@@ -7518,7 +7564,8 @@
           const sttSet = new Set((list || []).map(p => p.stt));
           const directRe = /^(vợ(\s*(cả|hai|ba|tư|\d+))?|chồng|phối ngẫu|chính thất|kế thất|vợ\s*\/\s*chồng)$/i;
           spouseBranches.forEach(sb => {
-            if (!sttSet.has(sb.stt_lien_ket) || !directRe.test(String(sb.quan_he || "").trim())) return;
+            const hasMatch = _getSbLinks(sb).some(lk => sttSet.has(lk.stt_lien_ket) && directRe.test(String(lk.quan_he || "").trim()));
+            if (!hasMatch) return;
             const hasGio = Boolean((sb.ngay_gio || "").trim());
             const isDec = Boolean(hasGio || (sb.nam_mat || "").trim() || decRe.test(sb.ghi_chu || ""));
             if (isDec) spDeceased++;
@@ -8468,13 +8515,19 @@
           .map(sb => {
             const gps = parseGpsCoord(sb.mo_phan_gps);
             if (!gps) return null;
-            const linked = pBySttMap.get(sb.stt_lien_ket);
+            const links = _getSbLinks(sb);
+            const firstLk = links[0] || {};
+            const linked = pBySttMap.get(firstLk.stt_lien_ket);
+            const doiTxt = links.map(lk => {
+              const lp = pBySttMap.get(lk.stt_lien_ket);
+              return lp ? `Gắn #${lp.stt} ${lp.ten}` : "";
+            }).filter(Boolean).join(" · ");
             return {
               gps,
               p: {
                 ten: sb.ho_ten,
-                can: `🌿 Bên ngoại (${sb.quan_he || "Nhà vợ/chồng"})`,
-                doi: linked ? `Gắn #${linked.stt} ${linked.ten}` : "",
+                can: `🌿 Bên ngoại (${firstLk.quan_he || sb.quan_he || "Nhà vợ/chồng"})`,
+                doi: doiTxt || (linked ? `Gắn #${linked.stt} ${linked.ten}` : ""),
                 mo_phan: sb.mo_phan || "",
                 ngay_gio: sb.ngay_gio || ""
               }
@@ -8557,13 +8610,19 @@
       });
       if (typeof spouseBranches !== "undefined" && Array.isArray(spouseBranches)) {
         spouseBranches.forEach(sb => {
-          const linked = byStt.get(sb.stt_lien_ket);
-          const val = `${sb.ho_ten} — [PN#${sb.id}] (${sb.quan_he || "Nhánh phối ngẫu"} · gắn #${sb.stt_lien_ket} ${linked ? linked.ten : ""})`;
+          const links = _getSbLinks(sb);
+          const linkDesc = links.map(lk => {
+            const lp = byStt.get(lk.stt_lien_ket);
+            return `${lk.quan_he || "Liên kết"} #${lk.stt_lien_ket} ${lp ? lp.ten : ""}`.trim();
+          }).join(" | ");
+          const firstLk = links[0] || {};
+          const linked = byStt.get(firstLk.stt_lien_ket);
+          const val = `${sb.ho_ten} — [PN#${sb.id}] (${linkDesc || sb.quan_he || "Nhánh phối ngẫu"})`;
           _kinOptionsList.push({
             value: val,
             title: sb.ho_ten,
-            sub: `🌿 ${sb.quan_he || "Nhánh phối ngẫu"} · gắn #${sb.stt_lien_ket} ${linked ? linked.ten : ""}`,
-            norm: _kinNorm(`${sb.ho_ten} ${sb.quan_he || ""} ${sb.ten_phoi_ngau || ""} ${linked ? linked.ten : ""}`)
+            sub: `🌿 ${linkDesc || (sb.quan_he || "Nhánh phối ngẫu")}`,
+            norm: _kinNorm(`${sb.ho_ten} ${linkDesc} ${sb.ten_phoi_ngau || ""} ${linked ? linked.ten : ""}`)
           });
         });
       }
@@ -8658,6 +8717,66 @@
       return null;
     }
 
+    function _findSpouseGraphBridge(selA, selB) {
+      if (typeof spouseBranches === "undefined" || !Array.isArray(spouseBranches) || !spouseBranches.length) return null;
+      const startNode = selA.type === "sb" ? `S:${selA.sb.id}` : (selA.linked ? `P:${selA.linked.stt}` : null);
+      const endNode = selB.type === "sb" ? `S:${selB.sb.id}` : (selB.linked ? `P:${selB.linked.stt}` : null);
+      if (!startNode || !endNode || startNode === endNode) return null;
+
+      const byStt = new Map(people.map(p => [p.stt, p]));
+      const bySbId = new Map(spouseBranches.map(x => [x.id, x]));
+      const adj = new Map();
+      const addEdge = (u, v, label) => {
+        if (!adj.has(u)) adj.set(u, []);
+        adj.get(u).push({ to: v, label });
+      };
+      spouseBranches.forEach(sb => {
+        const sKey = `S:${sb.id}`;
+        _getSbLinks(sb).forEach(lk => {
+          const pKey = `P:${lk.stt_lien_ket}`;
+          const rel = lk.quan_he || "Liên kết";
+          addEdge(sKey, pKey, rel);
+          addEdge(pKey, sKey, rel);
+        });
+        if (sb.id_cha_ngoai && bySbId.has(sb.id_cha_ngoai)) {
+          const parKey = `S:${sb.id_cha_ngoai}`;
+          addEdge(sKey, parKey, "Con của");
+          addEdge(parKey, sKey, "Cha/Mẹ của");
+        }
+      });
+
+      const queue = [startNode];
+      const prev = new Map([[startNode, null]]);
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        if (cur === endNode) break;
+        for (const edge of (adj.get(cur) || [])) {
+          if (!prev.has(edge.to)) {
+            prev.set(edge.to, { from: cur, label: edge.label });
+            queue.push(edge.to);
+          }
+        }
+      }
+      if (!prev.has(endNode)) return null;
+
+      const nodes = [];
+      let cur = endNode;
+      while (cur) {
+        const step = prev.get(cur);
+        const [kind, idStr] = cur.split(":");
+        const idNum = parseInt(idStr, 10);
+        const title = kind === "P"
+          ? `#${idNum} ${(byStt.get(idNum) || {}).ten || ""}`
+          : `🌿 ${(bySbId.get(idNum) || {}).ho_ten || ""}`;
+        nodes.unshift({ key: cur, kind, title, edgeLabel: step ? step.label : "" });
+        cur = step ? step.from : null;
+      }
+      if (nodes.length < 3) return null;
+      // Chỉ tính là cầu nối thông gia liên nhánh khi đi qua ít nhất 1 node bên ngoại (S:)
+      if (!nodes.some(n => n.kind === "S")) return null;
+      return nodes;
+    }
+
     function findKinship() {
       const box = document.getElementById("kinshipResult");
       const selA = parseKinInputPerson(document.getElementById("kinInputA")?.value);
@@ -8667,10 +8786,17 @@
         return;
       }
 
+      if (selA.type === "sb" && selB.type === "sb" && selA.sb.id === selB.sb.id) {
+        box.innerHTML = `<div style="padding:12px; background:#eff6ff; border-radius:8px;">Hai mục đang chọn cùng là <strong>${escapeHtml(selA.label)}</strong>.</div>`;
+        return;
+      }
+
       const describeSide = (sel) => {
         if (sel.type === "sb") {
-          const rel = sel.sb.quan_he || "Thành viên nhánh phối ngẫu";
-          const via = sel.sb.ten_phoi_ngau ? ` (nhánh ${sel.sb.ten_phoi_ngau})` : "";
+          const links = _getSbLinks(sel.sb);
+          const lk = links.find(l => sel.linked && l.stt_lien_ket === sel.linked.stt) || links[0] || {};
+          const rel = lk.quan_he || sel.sb.quan_he || "Thành viên nhánh phối ngẫu";
+          const via = lk.ten_phoi_ngau || sel.sb.ten_phoi_ngau ? ` (nhánh ${lk.ten_phoi_ngau || sel.sb.ten_phoi_ngau})` : "";
           return `<strong>${escapeHtml(sel.label)}</strong> là <em>${escapeHtml(rel)}${escapeHtml(via)}</em> của <strong>#${sel.linked ? sel.linked.stt : sel.sb.stt_lien_ket} ${escapeHtml(sel.linked ? sel.linked.ten : "")}</strong>`;
         }
         if (sel.type === "spouse") {
@@ -8679,14 +8805,21 @@
         return "";
       };
 
-      // Trường hợp cả 2 cùng thuộc 1 nhánh phối ngẫu -> truy trên cây nội bộ của nhánh phối ngẫu
-      if (selA.type === "sb" && selB.type === "sb" && selA.sb.stt_lien_ket === selB.sb.stt_lien_ket) {
-        if (selA.sb.id === selB.sb.id) {
-          box.innerHTML = `<div style="padding:12px; background:#eff6ff; border-radius:8px;">Hai mục đang chọn cùng là <strong>${escapeHtml(selA.label)}</strong>.</div>`;
-          return;
-        }
-        const sameBranch = spouseBranches.filter(x => x.stt_lien_ket === selA.sb.stt_lien_ket);
-        const sbById = new Map(sameBranch.map(x => [x.id, x]));
+      const crossBridge = _findSpouseGraphBridge(selA, selB);
+      const crossBridgeHtml = crossBridge
+        ? `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.86rem; color:#1e40af; line-height:1.7;">
+            🔗 <strong>Kết nối thông gia / họ ngoại trực tiếp:</strong><br>
+            ${crossBridge.map((n, idx) => `${idx > 0 ? ` <span style="color:#64748b;">—[${escapeHtml(n.edgeLabel)}]→</span> ` : ""}<span class="tag" style="background:${n.kind === "S" ? "#dcfce7" : "#dbeafe"}; color:${n.kind === "S" ? "#166534" : "#1e40af"};">${escapeHtml(n.title)}</span>`).join("")}
+          </div>`
+        : "";
+
+      // Trường hợp cả 2 cùng có chung nhánh liên kết -> kiểm tra cây nội bộ bên ngoại trước
+      const sharedLinksA = selA.type === "sb" ? _getSbLinks(selA.sb).map(l => l.stt_lien_ket) : [];
+      const sharedLinksB = selB.type === "sb" ? _getSbLinks(selB.sb).map(l => l.stt_lien_ket) : [];
+      const commonStt = sharedLinksA.find(s => sharedLinksB.includes(s));
+      if (selA.type === "sb" && selB.type === "sb" && commonStt) {
+        const sameBranch = spouseBranches.filter(x => _getSbLinks(x).some(l => l.stt_lien_ket === commonStt));
+        const sbById = new Map(spouseBranches.map(x => [x.id, x]));
         const getSbChain = (start) => {
           const ch = [];
           const seen = new Set();
@@ -8772,7 +8905,7 @@
         }
       }
       if (!lca) {
-        box.innerHTML = `${bridgeHtml}<div style="padding:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px;">Chưa nối được Tổ chung trực tiếp giữa <strong>${escapeHtml(pA.ten)}</strong> và <strong>${escapeHtml(pB.ten)}</strong> qua ID_CHA.</div>`;
+        box.innerHTML = `${crossBridgeHtml}${bridgeHtml}<div style="padding:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px;">Chưa nối được Tổ chung trực tiếp giữa <strong>${escapeHtml(pA.ten)}</strong> và <strong>${escapeHtml(pB.ten)}</strong> qua ID_CHA.</div>`;
         return;
       }
 
@@ -8841,6 +8974,7 @@
       const pathB = buildBranchDisplay(selB, chainB, dB, "tag-can2");
       box.innerHTML = `
         <div class="kinship-path">
+          ${crossBridgeHtml}
           ${bridgeHtml}
           <div style="font-size:0.98rem; color:var(--primary); margin-bottom:10px;">📌 ${mainSummaryPrefix}${relationDesc}${mainSummarySuffix}</div>
           <div style="font-size:0.86rem; margin-bottom:6px;"><strong>Tổ chung nhánh chính:</strong> #${lca.stt} ${escapeHtml(lca.ten)} (${escapeHtml(lca.can)} • ${escapeHtml(lca.doi)})</div>

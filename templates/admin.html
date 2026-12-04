@@ -645,7 +645,7 @@
             <div class="card">
                 <h3 style="color: var(--primary); margin-bottom: 10px;">4. Quản lý Phối ngẫu (Nhánh PN) & Lịch Kỵ Giỗ Tổng Hợp</h3>
                 <ul class="guide-list">
-                    <li><strong>Quản lý Nhánh Phối Ngẫu (<code>nhanh_phoi_ngau</code>):</strong> Bấm nút <strong>🌿 Nhánh PN</strong> ở từng nhân đinh để thêm/sửa chi tiết vợ/chồng (năm sinh, năm mất/thọ, ngày giỗ ÂL, mộ phần, tọa độ GPS, ghi chú) và thành viên nhánh ngoại. Các thông tin này được tự động đồng bộ sang cây phả hệ, Lịch Kỵ Giỗ và Thống kê dòng tộc.</li>
+                    <li><strong>Quản lý Nhánh Phối Ngẫu (<code>nhanh_phoi_ngau</code> &amp; <code>lien_ket_phoi_ngau</code>):</strong> Bấm nút <strong>🌿 Nhánh PN</strong> ở từng nhân đinh để thêm/sửa chi tiết vợ/chồng và thành viên nhánh ngoại. Nếu 1 người bên ngoại có quan hệ với nhiều người họ Bạch, dùng mục <strong>🔗 Gắn người bên ngoại đã có</strong> để liên kết chéo từ 1 hồ sơ gốc duy nhất (khi gỡ ở 1 nhánh sẽ không làm mất hồ sơ ở các nhánh còn lại).</li>
                     <li><strong>Nhiều Phối ngẫu (2–3 vợ/chồng):</strong> Nếu nhập trực tiếp ở ô Phối ngẫu, ngăn cách từng người bằng <strong>dấu chấm phẩy <code>;</code></strong>, ví dụ: <code>Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (giỗ 15/08 ÂL)</code>. Hệ thống tự hiện danh sách chọn <em>Bà 1 / Bà 2</em> khi bấm <strong>➕ Con</strong>.</li>
                     <li><strong>Lưu ý đồng bộ Phối ngẫu:</strong> Khi sửa ô <em>Phối ngẫu</em> của Cha/Mẹ, hệ thống không tự ghi đè sang cột Mẹ/Cha của các con đã nhập trước đó (để bảo vệ dữ liệu gia đình có nhiều bà).</li>
                     <li><strong>Lịch Kỵ Giỗ Tổng Hợp (3 nguồn dữ liệu):</strong> Tab <strong>📅 Quản Lý Lịch Kỵ Giỗ</strong> tự động hợp nhất dữ liệu từ <strong>👤 Nhân đinh</strong>, <strong>🌿 Nhánh PN</strong> và <strong>📜 Bảng Kỵ Giỗ</strong> (gắn nhãn màu rõ ràng cho từng dòng):
@@ -873,10 +873,22 @@
                     <tbody id="sbListBody"></tbody>
                 </table>
             </div>
+            <div id="sbLinkExistingBox" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px; margin-bottom:14px;">
+                <div style="font-weight:700; color:#166534; font-size:0.88rem; margin-bottom:8px;">🔗 Gắn nhanh người bên ngoại đã có (nếu người này đã nhập ở nhánh họ Bạch khác)</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <input type="text" id="sb_link_search" placeholder="Tìm tên, năm sinh, ngày giỗ..." oninput="renderExistingSpouseLinkOptions()" style="flex:1; min-width:170px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem;">
+                    <select id="sb_link_existing_id" style="flex:2; min-width:240px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem;">
+                        <option value="">— Chọn hồ sơ bên ngoại đã có —</option>
+                    </select>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="linkExistingSpouseMember()" style="white-space:nowrap;">🔗 Gắn vào nhánh này</button>
+                </div>
+                <div style="font-size:0.76rem; color:#15803d; margin-top:5px;">Mẹo: Điền sẵn <em>Phối ngẫu cầu nối</em> &amp; <em>Quan hệ</em> ở form bên dưới trước khi bấm Gắn (hoặc sửa lại sau khi gắn).</div>
+            </div>
             <form id="sbForm" onsubmit="saveSpouseBranchMember(event)" style="border-top:1px solid #e5e7eb; padding-top:14px;">
                 <input type="hidden" id="sb_id">
                 <input type="hidden" id="sb_stt_lien_ket">
                 <div class="form-section-title" id="sbFormTitle" style="margin-top:0;">➕ Thêm Thành Viên Nhánh Phối Ngẫu</div>
+                <div id="sbSharedWarning" style="display:none; background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:6px; padding:8px 10px; font-size:0.82rem; margin-bottom:10px;"></div>
                 <div class="form-grid">
                     <div class="form-group">
                         <label>Họ và Tên *</label>
@@ -2106,7 +2118,9 @@
 
             const canEdit = canEditPerson(p);
             const sbForm = document.getElementById("sbForm");
+            const sbLinkBox = document.getElementById("sbLinkExistingBox");
             if (sbForm) sbForm.style.display = canEdit ? "block" : "none";
+            if (sbLinkBox) sbLinkBox.style.display = canEdit ? "block" : "none";
 
             resetSpouseBranchForm();
             if (spouseNames.length === 1) {
@@ -2114,6 +2128,7 @@
             }
             document.getElementById("spouseBranchModal").classList.add("active");
             await loadSpouseBranchList(p.stt);
+            renderExistingSpouseLinkOptions();
         }
 
         async function loadSpouseBranchList(stt) {
@@ -2121,6 +2136,57 @@
             const data = await res.json();
             _sbItems = data.items || [];
             renderSpouseBranchList();
+            renderExistingSpouseLinkOptions();
+        }
+
+        function renderExistingSpouseLinkOptions() {
+            const sel = document.getElementById("sb_link_existing_id");
+            if (!sel) return;
+            const q = String(document.getElementById("sb_link_search")?.value || "").trim().toLowerCase();
+            const linkedIds = new Set(_sbItems.map(x => x.id));
+            const peopleMap = new Map((appData.people || []).map(p => [p.stt, p]));
+            const pool = (appData.spouse_branches || []).filter(x => {
+                if (linkedIds.has(x.id)) return false;
+                if (!q) return true;
+                const hay = `${x.ho_ten || ""} ${x.nam_sinh || ""} ${x.ngay_gio || ""} ${x.ten_phoi_ngau || ""}`.toLowerCase();
+                return hay.includes(q);
+            }).slice(0, 60);
+            sel.innerHTML = `<option value="">— Chọn hồ sơ bên ngoại đã có (${pool.length} kết quả) —</option>` +
+                pool.map(x => {
+                    const firstStt = (x.links && x.links[0] ? x.links[0].stt_lien_ket : x.stt_lien_ket);
+                    const lp = peopleMap.get(firstStt);
+                    const meta = [x.nam_sinh ? `SN ${x.nam_sinh}` : "", x.ngay_gio ? `Giỗ ${x.ngay_gio}` : "", lp ? `gắn #${lp.stt} ${lp.ho_ten}` : ""].filter(Boolean).join(" · ");
+                    return `<option value="${x.id}">${escapeHtml(x.ho_ten)}${meta ? ` (${escapeHtml(meta)})` : ""}</option>`;
+                }).join("");
+        }
+
+        async function linkExistingSpouseMember() {
+            if (!_sbCurrentPerson) return;
+            const idNgoai = Number(document.getElementById("sb_link_existing_id")?.value || 0);
+            if (!idNgoai) {
+                showToast("Vui lòng chọn một hồ sơ bên ngoại đã có để gắn.", "error");
+                return;
+            }
+            const payload = {
+                id_ngoai: idNgoai,
+                stt_lien_ket: _sbCurrentPerson.stt,
+                ten_phoi_ngau: document.getElementById("sb_ten_phoi_ngau")?.value.trim() || "",
+                quan_he: document.getElementById("sb_quan_he")?.value.trim() || ""
+            };
+            const res = await fetch("/api/spouse-branches/link", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showToast(data.detail || "Không thể gắn liên kết", "error");
+                return;
+            }
+            showToast(data.message, "success");
+            await loadSpouseBranchList(_sbCurrentPerson.stt);
+            await loadData();
+            _syncOpenPersonModalPhoiNgau(_sbCurrentPerson.stt);
         }
 
         function renderSpouseBranchList() {
@@ -2131,8 +2197,15 @@
 
             if (parentSel) {
                 const prev = parentSel.value || "0";
-                parentSel.innerHTML = `<option value="0">— Gốc nhánh bên ngoại —</option>` +
-                    _sbItems.filter(x => x.id !== curEditId).map(x => `<option value="${x.id}">${escapeHtml(x.ho_ten)} (${escapeHtml(x.quan_he || "Thành viên")})</option>`).join("");
+                const localIds = new Set(_sbItems.map(x => x.id));
+                const localOpts = _sbItems.filter(x => x.id !== curEditId)
+                    .map(x => `<option value="${x.id}">${escapeHtml(x.ho_ten)} (${escapeHtml(x.quan_he || "Thành viên")})</option>`).join("");
+                const crossOpts = (appData.spouse_branches || [])
+                    .filter(x => x.id !== curEditId && !localIds.has(x.id))
+                    .map(x => `<option value="${x.id}">[Nhánh khác] ${escapeHtml(x.ho_ten)}${x.nam_sinh ? ` (${escapeHtml(x.nam_sinh)})` : ""}</option>`).join("");
+                parentSel.innerHTML = `<option value="0">— Gốc nhánh bên ngoại —</option>`
+                    + (localOpts ? `<optgroup label="Trong nhánh hiện tại">${localOpts}</optgroup>` : "")
+                    + (crossOpts ? `<optgroup label="Thành viên bên ngoại ở nhánh khác">${crossOpts}</optgroup>` : "");
                 parentSel.value = Array.from(parentSel.options).some(o => o.value === prev) ? prev : "0";
             }
 
@@ -2140,20 +2213,33 @@
                 tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:14px;">Chưa có thành viên nào trong nhánh phối ngẫu.</td></tr>`;
                 return;
             }
-            const byId = new Map(_sbItems.map(x => [x.id, x]));
+            const byId = new Map((appData.spouse_branches || _sbItems).map(x => [x.id, x]));
+            _sbItems.forEach(x => byId.set(x.id, x));
+            const peopleMap = new Map((appData.people || []).map(p => [p.stt, p]));
             tbody.innerHTML = _sbItems.map(x => {
                 const pName = x.id_cha_ngoai && byId.has(x.id_cha_ngoai) ? `Con của: ${byId.get(x.id_cha_ngoai).ho_ten}` : "";
                 const life = [x.nam_sinh ? `Sinh: ${x.nam_sinh}` : "", x.nam_mat ? `Mất: ${x.nam_mat}` : "", x.ngay_gio ? `Giỗ: ${x.ngay_gio}` : ""].filter(Boolean).join(" · ") || "—";
+                const linksCount = (x.links || []).length;
+                const sharedTitle = linksCount >= 2
+                    ? (x.links || []).map(lk => {
+                        const lp = peopleMap.get(lk.stt_lien_ket);
+                        return `#${lk.stt_lien_ket} ${lp ? lp.ho_ten : ""} (${lk.quan_he || "Liên kết"})`;
+                    }).join(" | ")
+                    : "";
+                const sharedBadge = linksCount >= 2
+                    ? `<div style="margin-top:2px;"><span class="badge" title="${escapeHtml(sharedTitle)}" style="background:#dcfce7; color:#166534; font-size:0.7rem;">🔗 Dùng chung (${linksCount} nhánh)</span></div>`
+                    : "";
+                const delTitle = linksCount >= 2 ? "Gỡ liên kết khỏi nhánh này (hồ sơ vẫn giữ ở nhánh khác)" : "Xóa thành viên này";
                 return `
                     <tr>
-                        <td><strong>${escapeHtml(x.ho_ten)}</strong> <span style="font-size:0.75rem; color:var(--muted);">(${escapeHtml(x.gioi_tinh)})</span>${pName ? `<div style="font-size:0.74rem; color:var(--primary);">${escapeHtml(pName)}</div>` : ""}</td>
+                        <td><strong>${escapeHtml(x.ho_ten)}</strong> <span style="font-size:0.75rem; color:var(--muted);">(${escapeHtml(x.gioi_tinh)})</span>${pName ? `<div style="font-size:0.74rem; color:var(--primary);">${escapeHtml(pName)}</div>` : ""}${sharedBadge}</td>
                         <td>${escapeHtml(x.quan_he || "—")}</td>
                         <td>${escapeHtml(x.ten_phoi_ngau || "—")}</td>
                         <td style="font-size:0.8rem;">${escapeHtml(life)}</td>
                         <td style="text-align:right; white-space:nowrap;">
                             ${canEdit ? `
                                 <button type="button" class="btn btn-blue btn-sm" onclick="editSpouseBranchMember(${x.id})">✏️</button>
-                                <button type="button" class="btn btn-danger btn-sm" onclick="deleteSpouseBranchMember(${x.id}, '${escapeHtml(x.ho_ten)}')">🗑️</button>
+                                <button type="button" class="btn btn-danger btn-sm" title="${escapeHtml(delTitle)}" onclick="deleteSpouseBranchMember(${x.id}, '${escapeHtml(x.ho_ten)}', ${linksCount})">${linksCount >= 2 ? "🔗❌" : "🗑️"}</button>
                             ` : "—"}
                         </td>
                     </tr>
@@ -2164,6 +2250,8 @@
         function resetSpouseBranchForm() {
             document.getElementById("sb_id").value = "";
             document.getElementById("sbFormTitle").textContent = "➕ Thêm Thành Viên Nhánh Phối Ngẫu";
+            const warnEl = document.getElementById("sbSharedWarning");
+            if (warnEl) warnEl.style.display = "none";
             ["sb_ho_ten", "sb_quan_he", "sb_nam_sinh", "sb_nam_mat", "sb_ngay_gio", "sb_mo_phan", "sb_mo_phan_gps", "sb_sdt", "sb_dia_chi", "sb_ghi_chu"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.value = "";
@@ -2177,6 +2265,16 @@
             if (!x) return;
             document.getElementById("sb_id").value = x.id;
             document.getElementById("sbFormTitle").textContent = `✏️ Sửa Thành Viên: ${x.ho_ten}`;
+            const warnEl = document.getElementById("sbSharedWarning");
+            if (warnEl) {
+                const cnt = (x.links || []).length;
+                if (cnt >= 2) {
+                    warnEl.style.display = "block";
+                    warnEl.innerHTML = `⚠️ Hồ sơ này đang <strong>dùng chung cho ${cnt} nhánh họ Bạch</strong>. Mọi chỉnh sửa thông tin cá nhân (tên, năm sinh/mất, ngày giỗ, mộ phần) sẽ cập nhật đồng bộ cho cả ${cnt} nhánh; riêng <em>Phối ngẫu cầu nối</em> và <em>Quan hệ</em> chỉ áp dụng cho nhánh hiện tại.`;
+                } else {
+                    warnEl.style.display = "none";
+                }
+            }
             document.getElementById("sb_ho_ten").value = x.ho_ten || "";
             document.getElementById("sb_ten_phoi_ngau").value = x.ten_phoi_ngau || "";
             document.getElementById("sb_quan_he").value = x.quan_he || "";
@@ -2265,9 +2363,14 @@
             );
         }
 
-        async function deleteSpouseBranchMember(id, name) {
-            if (!confirm(`Xóa "${name}" khỏi nhánh phối ngẫu?`)) return;
-            const res = await fetch(`/api/spouse-branches/${id}`, { method: "DELETE" });
+        async function deleteSpouseBranchMember(id, name, linksCount = 1) {
+            const curStt = _sbCurrentPerson ? _sbCurrentPerson.stt : null;
+            const confirmMsg = linksCount >= 2
+                ? `Gỡ liên kết "${name}" khỏi nhánh #${curStt}?\n(Hồ sơ gốc vẫn được giữ nguyên cho ${linksCount - 1} nhánh khác.)`
+                : `Xóa "${name}" khỏi nhánh phối ngẫu?`;
+            if (!confirm(confirmMsg)) return;
+            const qs = curStt ? `?stt_lien_ket=${curStt}` : "";
+            const res = await fetch(`/api/spouse-branches/${id}${qs}`, { method: "DELETE" });
             const data = await res.json();
             if (!res.ok) {
                 showToast(data.detail || "Không thể xóa", "error");

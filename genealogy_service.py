@@ -321,7 +321,12 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
     if spouse_branches:
         by_stt = {r["stt"]: r for r in records}
         for sb in spouse_branches:
-            if not _is_direct_spouse_relation(sb.get("quan_he", "")):
+            links = sb.get("links") or ([{
+                "stt_lien_ket": sb.get("stt_lien_ket", 0),
+                "quan_he": sb.get("quan_he", ""),
+            }] if sb.get("stt_lien_ket") else [])
+            direct_links = [lk for lk in links if _is_direct_spouse_relation(lk.get("quan_he", ""))]
+            if not direct_links:
                 continue
             raw_date = str(sb.get("ngay_gio") or "").strip()
             if not raw_date:
@@ -342,15 +347,16 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
                 continue
             seen_keys.add((d_str, m_num, name_clean))
             seen_keys.add((d_str, m_num, name_core))
-            r = by_stt.get(sb.get("stt_lien_ket"))
+            r = by_stt.get(direct_links[0].get("stt_lien_ket"))
             is_female_person = r and (r.get("gioi_tinh") or "").strip().lower() == "nữ"
             is_elder = r and any(f"Đời {i}" in r["doi"] for i in range(1, 7))
+            rel_names = [by_stt[lk.get("stt_lien_ket")]["ho_ten"] for lk in direct_links if by_stt.get(lk.get("stt_lien_ket"))]
             if is_female_person:
                 title = f"Cụ ông {name}" if is_elder else f"Ông {name}"
-                rel_note = f"Chồng bà {r['ho_ten']}"
+                rel_note = f"Chồng bà {', '.join(rel_names)}" if rel_names else "Phối ngẫu"
             else:
                 title = f"Cụ bà {name}" if is_elder else f"Bà {name}"
-                rel_note = f"Vợ ông {r['ho_ten']}" if r else "Phối ngẫu"
+                rel_note = f"Vợ ông {', '.join(rel_names)}" if rel_names else "Phối ngẫu"
             can_doi = f"{r['can']} - {r['doi']}".strip(" -") if r else "Nhánh Phối Ngẫu"
             date_display = f"{d_str} {MONTH_VIETNAMESE.get(m_num, f'tháng {m_num}')}"
             short_sb_note = _summarize_death_note(sb.get("ghi_chu") or "", max_len=100)
@@ -452,11 +458,18 @@ def load_all_data(excel_path=EXCEL_PATH):
             indexed_gio = []
 
         sb_items = []
+        sb_links = []
         try:
             ws_sb = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
             sb_items = _parse_spouse_branch_rows(ws_sb.get_all_values())
         except Exception:
             sb_items = []
+        try:
+            ws_lk = ss.worksheet(SPOUSE_LINK_SHEET_NAME)
+            sb_links = _parse_spouse_link_rows(ws_lk.get_all_values())
+        except Exception:
+            sb_links = []
+        sb_items = _merge_members_and_links(sb_items, sb_links)
 
         gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records, spouse_branches=sb_items)
         return {"people": records, "deaths": gio_items, "raw_deaths": raw_deaths, "spouse_branches": sb_items}
@@ -481,10 +494,16 @@ def load_all_data(excel_path=EXCEL_PATH):
         ]
 
     sb_items = []
+    sb_links = []
     if SPOUSE_BRANCH_SHEET_NAME in wb.sheetnames:
         ws_sb = wb[SPOUSE_BRANCH_SHEET_NAME]
         sb_rows = [[ws_sb.cell(r, c).value for c in range(1, len(SPOUSE_BRANCH_HEADERS) + 1)] for r in range(1, ws_sb.max_row + 1)]
         sb_items = _parse_spouse_branch_rows(sb_rows)
+    if SPOUSE_LINK_SHEET_NAME in wb.sheetnames:
+        ws_lk = wb[SPOUSE_LINK_SHEET_NAME]
+        lk_rows = [[ws_lk.cell(r, c).value for c in range(1, len(SPOUSE_LINK_HEADERS) + 1)] for r in range(1, ws_lk.max_row + 1)]
+        sb_links = _parse_spouse_link_rows(lk_rows)
+    sb_items = _merge_members_and_links(sb_items, sb_links)
 
     gio_items, raw_deaths = _build_deaths_from_rows(indexed_gio, records, spouse_branches=sb_items)
     wb.close()
@@ -1572,6 +1591,17 @@ def check_data_health(excel_path=EXCEL_PATH) -> dict:
         else:
             seen_under_parent[key] = stt
 
+    # 6. Kiểm tra nhánh phối ngẫu & liên kết nhiều-nhiều
+    sbs = data.get("spouse_branches") or []
+    sb_by_id = {x["id"]: x for x in sbs}
+    for sb in sbs:
+        pid_ng = sb.get("id_cha_ngoai") or 0
+        if pid_ng and pid_ng not in sb_by_id:
+            issues.append({"muc_do": "warning", "stt": sb.get("stt_lien_ket", 0), "ho_ten": sb.get("ho_ten", ""), "loai": "Thiếu cha/mẹ bên ngoại", "chi_tiet": f"PN#{sb['id']} có ID_CHA_NGOAI={pid_ng} không tồn tại."})
+        for lk in sb.get("links") or []:
+            if lk.get("stt_lien_ket") and lk["stt_lien_ket"] not in by_stt:
+                issues.append({"muc_do": "warning", "stt": lk["stt_lien_ket"], "ho_ten": sb.get("ho_ten", ""), "loai": "Liên kết phối ngẫu lỗi", "chi_tiet": f"PN#{sb['id']} trỏ tới STT #{lk['stt_lien_ket']} không tồn tại."})
+
     return {
         "total_people": len(people),
         "total_deaths": len(data["deaths"]),
@@ -1585,6 +1615,10 @@ SPOUSE_BRANCH_HEADERS = [
     "ID", "STT_LIEN_KET", "TEN_PHOI_NGAU", "QUAN_HE", "HO_TEN",
     "GIOI_TINH", "ID_CHA_NGOAI", "NAM_SINH", "NAM_MAT", "NGAY_GIO",
     "MO_PHAN", "SDT", "DIA_CHI", "GHI_CHU", "MO_PHAN_GPS",
+]
+SPOUSE_LINK_SHEET_NAME = "lien_ket_phoi_ngau"
+SPOUSE_LINK_HEADERS = [
+    "LINK_ID", "ID_NGOAI", "STT_LIEN_KET", "TEN_PHOI_NGAU", "QUAN_HE", "GHI_CHU_LIEN_KET",
 ]
 
 
@@ -1626,31 +1660,186 @@ def _parse_spouse_branch_rows(rows) -> list[dict]:
     return items
 
 
-def load_spouse_branches(stt_lien_ket: int | None = None, excel_path=EXCEL_PATH) -> list[dict]:
-    """Đọc danh sách thành viên nhánh phối ngẫu từ sheet 'nhanh_phoi_ngau'."""
-    rows = []
-    if _use_gsheets(excel_path):
+def _parse_spouse_link_rows(rows) -> list[dict]:
+    """Phân tích các dòng trong sheet 'lien_ket_phoi_ngau'."""
+    links = []
+    for row in rows[1:]:
+        vals = _pad_row(row, len(SPOUSE_LINK_HEADERS))
+        if not any(str(v or "").strip() for v in vals):
+            continue
         try:
-            ss = _get_gsheet_spreadsheet()
-            ws = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
-            rows = ws.get_all_values()
-        except Exception:
-            return []
-    else:
-        if not os.path.exists(excel_path):
-            return []
-        wb = openpyxl.load_workbook(excel_path, data_only=True)
-        if SPOUSE_BRANCH_SHEET_NAME not in wb.sheetnames:
-            wb.close()
-            return []
-        ws = wb[SPOUSE_BRANCH_SHEET_NAME]
-        rows = [[ws.cell(r, c).value for c in range(1, len(SPOUSE_BRANCH_HEADERS) + 1)] for r in range(1, ws.max_row + 1)]
-        wb.close()
+            link_id = int(str(vals[0] or "0").strip())
+            id_ngoai = int(str(vals[1] or "0").strip())
+            stt_lk = int(str(vals[2] or "0").strip())
+        except ValueError:
+            continue
+        if id_ngoai <= 0 or stt_lk <= 0:
+            continue
+        links.append({
+            "link_id": link_id,
+            "id_ngoai": id_ngoai,
+            "stt_lien_ket": stt_lk,
+            "ten_phoi_ngau": str(vals[3] or "").strip(),
+            "quan_he": str(vals[4] or "").strip(),
+            "ghi_chu_lien_ket": str(vals[5] or "").strip(),
+        })
+    return links
 
-    items = _parse_spouse_branch_rows(rows)
-    if stt_lien_ket is not None:
-        items = [x for x in items if x["stt_lien_ket"] == int(stt_lien_ket)]
-    return items
+
+def _merge_members_and_links(items: list[dict], links: list[dict]) -> list[dict]:
+    """Gộp danh sách hồ sơ bên ngoại với bảng liên kết nhiều-nhiều (fallback về cột cũ nếu chưa có link)."""
+    links_by_member: dict[int, list[dict]] = {}
+    if links:
+        for lk in links:
+            links_by_member.setdefault(lk["id_ngoai"], []).append(lk)
+    else:
+        for it in items:
+            if it.get("stt_lien_ket", 0) > 0:
+                links_by_member.setdefault(it["id"], []).append({
+                    "link_id": 0,
+                    "id_ngoai": it["id"],
+                    "stt_lien_ket": it["stt_lien_ket"],
+                    "ten_phoi_ngau": it.get("ten_phoi_ngau", ""),
+                    "quan_he": it.get("quan_he", ""),
+                    "ghi_chu_lien_ket": "",
+                })
+
+    merged = []
+    for it in items:
+        item_links = links_by_member.get(it["id"], [])
+        if not item_links and it.get("stt_lien_ket", 0) > 0:
+            item_links = [{
+                "link_id": 0,
+                "id_ngoai": it["id"],
+                "stt_lien_ket": it["stt_lien_ket"],
+                "ten_phoi_ngau": it.get("ten_phoi_ngau", ""),
+                "quan_he": it.get("quan_he", ""),
+                "ghi_chu_lien_ket": "",
+            }]
+        primary = item_links[0] if item_links else {}
+        merged.append({
+            **it,
+            "stt_lien_ket": primary.get("stt_lien_ket", it.get("stt_lien_ket", 0)),
+            "ten_phoi_ngau": primary.get("ten_phoi_ngau", it.get("ten_phoi_ngau", "")),
+            "quan_he": primary.get("quan_he", it.get("quan_he", "")),
+            "links": item_links,
+        })
+    return merged
+
+
+def _spouse_link_to_row(link: dict) -> list:
+    return [
+        int(link["link_id"]),
+        int(link["id_ngoai"]),
+        int(link["stt_lien_ket"]),
+        str(link.get("ten_phoi_ngau") or "").strip(),
+        str(link.get("quan_he") or "").strip(),
+        str(link.get("ghi_chu_lien_ket") or "").strip(),
+    ]
+
+
+def _read_spouse_raw_tables(excel_path=EXCEL_PATH) -> tuple[list[dict], list[dict], bool]:
+    """Đọc thô cả 2 bảng nhánh phối ngẫu & liên kết; trả về (items, links, has_link_sheet)."""
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        try:
+            ws_sb = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
+            items = _parse_spouse_branch_rows(ws_sb.get_all_values())
+        except Exception:
+            items = []
+        has_link_sheet = False
+        links = []
+        try:
+            ws_lk = ss.worksheet(SPOUSE_LINK_SHEET_NAME)
+            lk_rows = ws_lk.get_all_values()
+            links = _parse_spouse_link_rows(lk_rows)
+            has_link_sheet = len(lk_rows) >= 1
+        except Exception:
+            links = []
+        return items, links, has_link_sheet
+
+    if not os.path.exists(excel_path):
+        return [], [], False
+    wb = openpyxl.load_workbook(excel_path, data_only=True)
+    items = []
+    if SPOUSE_BRANCH_SHEET_NAME in wb.sheetnames:
+        ws_sb = wb[SPOUSE_BRANCH_SHEET_NAME]
+        sb_rows = [[ws_sb.cell(r, c).value for c in range(1, len(SPOUSE_BRANCH_HEADERS) + 1)] for r in range(1, ws_sb.max_row + 1)]
+        items = _parse_spouse_branch_rows(sb_rows)
+    has_link_sheet = SPOUSE_LINK_SHEET_NAME in wb.sheetnames
+    links = []
+    if has_link_sheet:
+        ws_lk = wb[SPOUSE_LINK_SHEET_NAME]
+        lk_rows = [[ws_lk.cell(r, c).value for c in range(1, len(SPOUSE_LINK_HEADERS) + 1)] for r in range(1, ws_lk.max_row + 1)]
+        links = _parse_spouse_link_rows(lk_rows)
+    wb.close()
+    return items, links, has_link_sheet
+
+
+def ensure_spouse_links_bootstrapped(excel_path=EXCEL_PATH) -> int:
+    """Khởi tạo sheet 'lien_ket_phoi_ngau' 1-1 từ 'nhanh_phoi_ngau' nếu chưa tồn tại hoặc trống."""
+    items, links, has_link_sheet = _read_spouse_raw_tables(excel_path=excel_path)
+    if has_link_sheet and links:
+        return len(links)
+
+    seed_rows = [SPOUSE_LINK_HEADERS]
+    link_id = 1
+    for it in items:
+        if it.get("stt_lien_ket", 0) > 0:
+            seed_rows.append(_spouse_link_to_row({
+                "link_id": link_id,
+                "id_ngoai": it["id"],
+                "stt_lien_ket": it["stt_lien_ket"],
+                "ten_phoi_ngau": it.get("ten_phoi_ngau", ""),
+                "quan_he": it.get("quan_he", ""),
+                "ghi_chu_lien_ket": "",
+            }))
+            link_id += 1
+
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        try:
+            ws_lk = ss.worksheet(SPOUSE_LINK_SHEET_NAME)
+        except Exception:
+            ws_lk = ss.add_worksheet(title=SPOUSE_LINK_SHEET_NAME, rows=1000, cols=len(SPOUSE_LINK_HEADERS))
+        ws_lk.clear()
+        ws_lk.update(f"A1:F{len(seed_rows)}", seed_rows, value_input_option="USER_ENTERED")
+        return len(seed_rows) - 1
+
+    wb = openpyxl.load_workbook(excel_path)
+    if SPOUSE_LINK_SHEET_NAME in wb.sheetnames:
+        ws_lk = wb[SPOUSE_LINK_SHEET_NAME]
+        ws_lk.delete_rows(1, ws_lk.max_row + 1)
+    else:
+        ws_lk = wb.create_sheet(title=SPOUSE_LINK_SHEET_NAME)
+    for row in seed_rows:
+        ws_lk.append(row)
+    wb.save(excel_path)
+    wb.close()
+    return len(seed_rows) - 1
+
+
+def load_spouse_branches(stt_lien_ket: int | None = None, excel_path=EXCEL_PATH) -> list[dict]:
+    """Đọc danh sách thành viên nhánh phối ngẫu; nếu truyền stt_lien_ket sẽ trả về đúng ngữ cảnh nhánh đó."""
+    items, links, _ = _read_spouse_raw_tables(excel_path=excel_path)
+    merged = _merge_members_and_links(items, links)
+    if stt_lien_ket is None:
+        return merged
+
+    target_stt = int(stt_lien_ket)
+    scoped = []
+    for it in merged:
+        matched_link = next((lk for lk in it.get("links", []) if lk["stt_lien_ket"] == target_stt), None)
+        if matched_link:
+            scoped.append({
+                **it,
+                "link_id": matched_link.get("link_id", 0),
+                "stt_lien_ket": target_stt,
+                "ten_phoi_ngau": matched_link.get("ten_phoi_ngau", ""),
+                "quan_he": matched_link.get("quan_he", ""),
+                "ghi_chu_lien_ket": matched_link.get("ghi_chu_lien_ket", ""),
+            })
+    return scoped
 
 
 def _spouse_branch_to_row(item: dict) -> list:
@@ -1673,15 +1862,78 @@ def _spouse_branch_to_row(item: dict) -> list:
     ]
 
 
+def _append_spouse_link_row(link_item: dict, excel_path=EXCEL_PATH):
+    """Ghi thêm 1 dòng liên kết vào sheet 'lien_ket_phoi_ngau'."""
+    row_vals = _spouse_link_to_row(link_item)
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        try:
+            ws_lk = ss.worksheet(SPOUSE_LINK_SHEET_NAME)
+        except Exception:
+            ws_lk = ss.add_worksheet(title=SPOUSE_LINK_SHEET_NAME, rows=1000, cols=len(SPOUSE_LINK_HEADERS))
+            ws_lk.update("A1:F1", [SPOUSE_LINK_HEADERS])
+        ws_lk.append_row(row_vals, value_input_option="USER_ENTERED")
+        return
+
+    wb = openpyxl.load_workbook(excel_path)
+    if SPOUSE_LINK_SHEET_NAME not in wb.sheetnames:
+        ws_lk = wb.create_sheet(title=SPOUSE_LINK_SHEET_NAME)
+        ws_lk.append(SPOUSE_LINK_HEADERS)
+    else:
+        ws_lk = wb[SPOUSE_LINK_SHEET_NAME]
+    ws_lk.append(row_vals)
+    wb.save(excel_path)
+    wb.close()
+
+
+def link_existing_spouse_member(
+    id_ngoai: int,
+    stt_lien_ket: int,
+    ten_phoi_ngau: str = "",
+    quan_he: str = "",
+    ghi_chu_lien_ket: str = "",
+    excel_path=EXCEL_PATH,
+) -> dict:
+    """Gắn thêm liên kết cho người bên ngoại đã có với một nhân đinh họ Bạch."""
+    id_ngoai = int(id_ngoai)
+    stt_lk = int(stt_lien_ket)
+    if id_ngoai <= 0 or stt_lk <= 0:
+        raise ValueError("Thiếu ID thành viên bên ngoại hoặc STT nhân đinh liên kết.")
+
+    ensure_spouse_links_bootstrapped(excel_path=excel_path)
+    items, links, _ = _read_spouse_raw_tables(excel_path=excel_path)
+    member = next((x for x in items if x["id"] == id_ngoai), None)
+    if not member:
+        raise ValueError(f"Không tìm thấy hồ sơ bên ngoại ID={id_ngoai}.")
+    if any(lk["id_ngoai"] == id_ngoai and lk["stt_lien_ket"] == stt_lk for lk in links):
+        raise ValueError(f"'{member['ho_ten']}' đã được liên kết với nhân đinh #{stt_lk}.")
+
+    next_link_id = max((lk["link_id"] for lk in links), default=0) + 1
+    new_link = {
+        "link_id": next_link_id,
+        "id_ngoai": id_ngoai,
+        "stt_lien_ket": stt_lk,
+        "ten_phoi_ngau": str(ten_phoi_ngau or "").strip(),
+        "quan_he": str(quan_he or "").strip(),
+        "ghi_chu_lien_ket": str(ghi_chu_lien_ket or "").strip(),
+    }
+    _append_spouse_link_row(new_link, excel_path=excel_path)
+    if _is_direct_spouse_relation(new_link["quan_he"]):
+        sync_person_spouses_from_branch(stt_lk, excel_path=excel_path)
+    return {**member, **new_link}
+
+
 def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
-    """Thêm thành viên mới vào sheet 'nhanh_phoi_ngau'."""
+    """Thêm thành viên mới vào 'nhanh_phoi_ngau' và tạo liên kết trong 'lien_ket_phoi_ngau'."""
     ho_ten = str(data.get("ho_ten") or "").strip()
     stt_lk = int(data.get("stt_lien_ket") or 0)
     if not ho_ten or stt_lk <= 0:
         raise ValueError("Thiếu Họ tên hoặc STT nhân đinh liên kết hợp lệ.")
 
-    existing = load_spouse_branches(excel_path=excel_path)
+    ensure_spouse_links_bootstrapped(excel_path=excel_path)
+    existing, links, _ = _read_spouse_raw_tables(excel_path=excel_path)
     next_id = max((x["id"] for x in existing), default=0) + 1
+    next_link_id = max((lk["link_id"] for lk in links), default=0) + 1
     item = {
         "id": next_id,
         "stt_lien_ket": stt_lk,
@@ -1700,6 +1952,14 @@ def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
         "mo_phan_gps": str(data.get("mo_phan_gps") or "").strip(),
     }
     row_vals = _spouse_branch_to_row(item)
+    link_item = {
+        "link_id": next_link_id,
+        "id_ngoai": next_id,
+        "stt_lien_ket": stt_lk,
+        "ten_phoi_ngau": item["ten_phoi_ngau"],
+        "quan_he": item["quan_he"],
+        "ghi_chu_lien_ket": str(data.get("ghi_chu_lien_ket") or "").strip(),
+    }
 
     if _use_gsheets(excel_path):
         ss = _get_gsheet_spreadsheet()
@@ -1709,77 +1969,131 @@ def add_spouse_branch_member(data: dict, excel_path=EXCEL_PATH) -> dict:
             ws = ss.add_worksheet(title=SPOUSE_BRANCH_SHEET_NAME, rows=1000, cols=len(SPOUSE_BRANCH_HEADERS))
             ws.update("A1:O1", [SPOUSE_BRANCH_HEADERS])
         ws.append_row(row_vals, value_input_option="USER_ENTERED")
-        if _is_direct_spouse_relation(item.get("quan_he", "")):
-            sync_person_spouses_from_branch(stt_lk, excel_path=excel_path)
-        return item
-
-    wb = openpyxl.load_workbook(excel_path)
-    if SPOUSE_BRANCH_SHEET_NAME not in wb.sheetnames:
-        ws = wb.create_sheet(title=SPOUSE_BRANCH_SHEET_NAME)
-        ws.append(SPOUSE_BRANCH_HEADERS)
     else:
-        ws = wb[SPOUSE_BRANCH_SHEET_NAME]
-    ws.append(row_vals)
-    wb.save(excel_path)
-    wb.close()
+        wb = openpyxl.load_workbook(excel_path)
+        if SPOUSE_BRANCH_SHEET_NAME not in wb.sheetnames:
+            ws = wb.create_sheet(title=SPOUSE_BRANCH_SHEET_NAME)
+            ws.append(SPOUSE_BRANCH_HEADERS)
+        else:
+            ws = wb[SPOUSE_BRANCH_SHEET_NAME]
+        ws.append(row_vals)
+        wb.save(excel_path)
+        wb.close()
+
+    _append_spouse_link_row(link_item, excel_path=excel_path)
     if _is_direct_spouse_relation(item.get("quan_he", "")):
         sync_person_spouses_from_branch(stt_lk, excel_path=excel_path)
-    return item
+    return {**item, "link_id": next_link_id, "links": [link_item]}
 
 
-def update_spouse_branch_member(member_id: int, data: dict, excel_path=EXCEL_PATH) -> dict:
-    """Cập nhật thành viên trong sheet 'nhanh_phoi_ngau' theo ID."""
-    member_id = int(member_id)
+def _update_spouse_link_row(id_ngoai: int, stt_lk: int, ten_pn: str, quan_he: str, ghi_chu_lk: str = "", excel_path=EXCEL_PATH):
+    """Cập nhật dòng liên kết (id_ngoai, stt_lien_ket) trong 'lien_ket_phoi_ngau'."""
     if _use_gsheets(excel_path):
         ss = _get_gsheet_spreadsheet()
-        ws = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
-        all_rows = ws.get_all_values()
-        target_row_idx = None
-        current_item = None
-        for idx, row in enumerate(all_rows[1:], start=2):
-            parsed = _parse_spouse_branch_rows([SPOUSE_BRANCH_HEADERS, row])
-            if parsed and parsed[0]["id"] == member_id:
-                target_row_idx = idx
-                current_item = parsed[0]
-                break
-        if not target_row_idx or not current_item:
-            raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
-        updated = {**current_item, **{k: v for k, v in data.items() if k != "id" and v is not None}}
-        if not str(updated.get("ho_ten") or "").strip():
-            raise ValueError("Họ và tên không được để trống.")
-        ws.update(f"A{target_row_idx}:O{target_row_idx}", [_spouse_branch_to_row(updated)], value_input_option="USER_ENTERED")
-        if _is_direct_spouse_relation(updated.get("quan_he", "")) or _is_direct_spouse_relation(current_item.get("quan_he", "")):
-            sync_person_spouses_from_branch(updated["stt_lien_ket"], excel_path=excel_path)
-        return updated
+        ws_lk = ss.worksheet(SPOUSE_LINK_SHEET_NAME)
+        lk_rows = ws_lk.get_all_values()
+        for idx, row in enumerate(lk_rows[1:], start=2):
+            parsed = _parse_spouse_link_rows([SPOUSE_LINK_HEADERS, row])
+            if parsed and parsed[0]["id_ngoai"] == id_ngoai and parsed[0]["stt_lien_ket"] == stt_lk:
+                upd_lk = {
+                    **parsed[0],
+                    "ten_phoi_ngau": ten_pn,
+                    "quan_he": quan_he,
+                    "ghi_chu_lien_ket": ghi_chu_lk if ghi_chu_lk is not None else parsed[0].get("ghi_chu_lien_ket", ""),
+                }
+                ws_lk.update(f"A{idx}:F{idx}", [_spouse_link_to_row(upd_lk)], value_input_option="USER_ENTERED")
+                return parsed[0]
+        return None
 
     wb = openpyxl.load_workbook(excel_path)
-    if SPOUSE_BRANCH_SHEET_NAME not in wb.sheetnames:
+    if SPOUSE_LINK_SHEET_NAME not in wb.sheetnames:
         wb.close()
-        raise ValueError(f"Không tìm thấy sheet {SPOUSE_BRANCH_SHEET_NAME}.")
-    ws = wb[SPOUSE_BRANCH_SHEET_NAME]
-    target_row_idx = None
-    current_item = None
-    for r in range(2, ws.max_row + 1):
-        row = [ws.cell(r, c).value for c in range(1, len(SPOUSE_BRANCH_HEADERS) + 1)]
-        parsed = _parse_spouse_branch_rows([SPOUSE_BRANCH_HEADERS, row])
-        if parsed and parsed[0]["id"] == member_id:
-            target_row_idx = r
-            current_item = parsed[0]
-            break
-    if not target_row_idx or not current_item:
-        wb.close()
-        raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
-    updated = {**current_item, **{k: v for k, v in data.items() if k != "id" and v is not None}}
-    if not str(updated.get("ho_ten") or "").strip():
-        wb.close()
-        raise ValueError("Họ và tên không được để trống.")
-    for col_idx, val in enumerate(_spouse_branch_to_row(updated), start=1):
-        ws.cell(target_row_idx, col_idx, val)
-    wb.save(excel_path)
+        return None
+    ws_lk = wb[SPOUSE_LINK_SHEET_NAME]
+    for r in range(2, ws_lk.max_row + 1):
+        row = [ws_lk.cell(r, c).value for c in range(1, len(SPOUSE_LINK_HEADERS) + 1)]
+        parsed = _parse_spouse_link_rows([SPOUSE_LINK_HEADERS, row])
+        if parsed and parsed[0]["id_ngoai"] == id_ngoai and parsed[0]["stt_lien_ket"] == stt_lk:
+            upd_lk = {
+                **parsed[0],
+                "ten_phoi_ngau": ten_pn,
+                "quan_he": quan_he,
+                "ghi_chu_lien_ket": ghi_chu_lk if ghi_chu_lk is not None else parsed[0].get("ghi_chu_lien_ket", ""),
+            }
+            for col_idx, val in enumerate(_spouse_link_to_row(upd_lk), start=1):
+                ws_lk.cell(r, col_idx, val)
+            wb.save(excel_path)
+            wb.close()
+            return parsed[0]
     wb.close()
-    if _is_direct_spouse_relation(updated.get("quan_he", "")) or _is_direct_spouse_relation(current_item.get("quan_he", "")):
-        sync_person_spouses_from_branch(updated["stt_lien_ket"], excel_path=excel_path)
-    return updated
+    return None
+
+
+def update_spouse_branch_member(member_id: int, data: dict, update_link_only: bool = False, excel_path=EXCEL_PATH) -> dict:
+    """Cập nhật hồ sơ gốc 'nhanh_phoi_ngau' và/hoặc liên kết tại 'stt_lien_ket'."""
+    member_id = int(member_id)
+    ensure_spouse_links_bootstrapped(excel_path=excel_path)
+    items, links, _ = _read_spouse_raw_tables(excel_path=excel_path)
+    current_item = next((x for x in items if x["id"] == member_id), None)
+    if not current_item:
+        raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+
+    scope_stt = int(data.get("stt_lien_ket") or current_item["stt_lien_ket"] or 0)
+    old_link = next((lk for lk in links if lk["id_ngoai"] == member_id and lk["stt_lien_ket"] == scope_stt), None)
+    new_ten_pn = str(data.get("ten_phoi_ngau") if data.get("ten_phoi_ngau") is not None else (old_link or current_item).get("ten_phoi_ngau", "")).strip()
+    new_quan_he = str(data.get("quan_he") if data.get("quan_he") is not None else (old_link or current_item).get("quan_he", "")).strip()
+    new_ghi_chu_lk = data.get("ghi_chu_lien_ket") if data.get("ghi_chu_lien_ket") is not None else (old_link or {}).get("ghi_chu_lien_ket", "")
+
+    if old_link:
+        _update_spouse_link_row(member_id, scope_stt, new_ten_pn, new_quan_he, new_ghi_chu_lk, excel_path=excel_path)
+
+    updated = current_item
+    if not update_link_only:
+        personal_fields = {k: v for k, v in data.items() if k not in ("id", "stt_lien_ket", "ten_phoi_ngau", "quan_he", "ghi_chu_lien_ket") and v is not None}
+        updated = {**current_item, **personal_fields}
+        # Nếu đang sửa chính liên kết đầu tiên (hoặc chỉ có 1 liên kết), đồng bộ 3 cột B-D ở bảng chính
+        member_links = [lk for lk in links if lk["id_ngoai"] == member_id]
+        if not member_links or member_links[0]["stt_lien_ket"] == scope_stt:
+            updated["stt_lien_ket"] = scope_stt
+            updated["ten_phoi_ngau"] = new_ten_pn
+            updated["quan_he"] = new_quan_he
+        if not str(updated.get("ho_ten") or "").strip():
+            raise ValueError("Họ và tên không được để trống.")
+
+        if _use_gsheets(excel_path):
+            ss = _get_gsheet_spreadsheet()
+            ws = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
+            all_rows = ws.get_all_values()
+            for idx, row in enumerate(all_rows[1:], start=2):
+                parsed = _parse_spouse_branch_rows([SPOUSE_BRANCH_HEADERS, row])
+                if parsed and parsed[0]["id"] == member_id:
+                    ws.update(f"A{idx}:O{idx}", [_spouse_branch_to_row(updated)], value_input_option="USER_ENTERED")
+                    break
+        else:
+            wb = openpyxl.load_workbook(excel_path)
+            ws = wb[SPOUSE_BRANCH_SHEET_NAME]
+            for r in range(2, ws.max_row + 1):
+                row = [ws.cell(r, c).value for c in range(1, len(SPOUSE_BRANCH_HEADERS) + 1)]
+                parsed = _parse_spouse_branch_rows([SPOUSE_BRANCH_HEADERS, row])
+                if parsed and parsed[0]["id"] == member_id:
+                    for col_idx, val in enumerate(_spouse_branch_to_row(updated), start=1):
+                        ws.cell(r, col_idx, val)
+                    break
+            wb.save(excel_path)
+            wb.close()
+
+    # Đồng bộ sang hồ sơ nhân đinh cho các liên kết vợ/chồng trực tiếp bị ảnh hưởng
+    affected_stts = set()
+    if _is_direct_spouse_relation(new_quan_he) or _is_direct_spouse_relation((old_link or current_item).get("quan_he", "")):
+        affected_stts.add(scope_stt)
+    if not update_link_only:
+        for lk in links:
+            if lk["id_ngoai"] == member_id and _is_direct_spouse_relation(lk.get("quan_he", "")):
+                affected_stts.add(lk["stt_lien_ket"])
+    for stt_sync in affected_stts:
+        sync_person_spouses_from_branch(stt_sync, excel_path=excel_path, allow_clear=True)
+
+    return {**updated, "stt_lien_ket": scope_stt, "ten_phoi_ngau": new_ten_pn, "quan_he": new_quan_he}
 
 
 def _is_direct_spouse_relation(quan_he: str) -> bool:
@@ -1822,16 +2136,87 @@ def sync_person_spouses_from_branch(stt_lien_ket: int, excel_path=EXCEL_PATH, al
     return summary
 
 
-def delete_spouse_branch_member(member_id: int, excel_path=EXCEL_PATH) -> bool:
-    """Xóa thành viên trong sheet 'nhanh_phoi_ngau' theo ID (chặn nếu còn con phụ thuộc)."""
+def _delete_spouse_links_matching(member_id: int, stt_lien_ket: int | None = None, excel_path=EXCEL_PATH):
+    """Xóa dòng liên kết trong 'lien_ket_phoi_ngau' (theo cặp hoặc tất cả của member_id)."""
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        try:
+            ws_lk = ss.worksheet(SPOUSE_LINK_SHEET_NAME)
+        except Exception:
+            return
+        lk_rows = ws_lk.get_all_values()
+        to_del = []
+        for idx, row in enumerate(lk_rows[1:], start=2):
+            parsed = _parse_spouse_link_rows([SPOUSE_LINK_HEADERS, row])
+            if not parsed:
+                continue
+            if parsed[0]["id_ngoai"] == member_id and (stt_lien_ket is None or parsed[0]["stt_lien_ket"] == stt_lien_ket):
+                to_del.append(idx)
+        for idx in reversed(to_del):
+            ws_lk.delete_rows(idx)
+        return
+
+    wb = openpyxl.load_workbook(excel_path)
+    if SPOUSE_LINK_SHEET_NAME not in wb.sheetnames:
+        wb.close()
+        return
+    ws_lk = wb[SPOUSE_LINK_SHEET_NAME]
+    to_del = []
+    for r in range(2, ws_lk.max_row + 1):
+        row = [ws_lk.cell(r, c).value for c in range(1, len(SPOUSE_LINK_HEADERS) + 1)]
+        parsed = _parse_spouse_link_rows([SPOUSE_LINK_HEADERS, row])
+        if not parsed:
+            continue
+        if parsed[0]["id_ngoai"] == member_id and (stt_lien_ket is None or parsed[0]["stt_lien_ket"] == stt_lien_ket):
+            to_del.append(r)
+    for r in reversed(to_del):
+        ws_lk.delete_rows(r, 1)
+    wb.save(excel_path)
+    wb.close()
+
+
+def delete_spouse_branch_member(member_id: int, stt_lien_ket: int | None = None, excel_path=EXCEL_PATH) -> dict:
+    """Gỡ liên kết tại 'stt_lien_ket' (nếu đang dùng chung >=2 nhánh) hoặc xóa hẳn hồ sơ nếu là liên kết cuối."""
     member_id = int(member_id)
+    ensure_spouse_links_bootstrapped(excel_path=excel_path)
     all_items = load_spouse_branches(excel_path=excel_path)
     target = next((x for x in all_items if x["id"] == member_id), None)
     if not target:
         raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+
+    links = target.get("links") or []
+    target_stt = int(stt_lien_ket) if stt_lien_ket is not None else None
+
+    # Nếu đang gắn >= 2 nhánh và có chỉ định gỡ nhánh cụ thể -> chỉ gỡ liên kết
+    if target_stt is not None and len(links) >= 2:
+        removed_link = next((lk for lk in links if lk["stt_lien_ket"] == target_stt), None)
+        if not removed_link:
+            raise ValueError(f"Không tìm thấy liên kết giữa ID={member_id} và STT #{target_stt}.")
+        _delete_spouse_links_matching(member_id, target_stt, excel_path=excel_path)
+        remaining = [lk for lk in links if lk["stt_lien_ket"] != target_stt]
+        if target.get("stt_lien_ket") == target_stt and remaining:
+            first = remaining[0]
+            update_spouse_branch_member(
+                member_id,
+                {"stt_lien_ket": first["stt_lien_ket"], "ten_phoi_ngau": first["ten_phoi_ngau"], "quan_he": first["quan_he"]},
+                excel_path=excel_path,
+            )
+        if _is_direct_spouse_relation(removed_link.get("quan_he", "")):
+            sync_person_spouses_from_branch(target_stt, excel_path=excel_path, allow_clear=True)
+        return {"action": "unlinked", "remaining_links": len(remaining)}
+
     if any(x["id_cha_ngoai"] == member_id for x in all_items):
         raise ValueError("Không thể xóa vì vẫn còn con/cháu bên nhánh phối ngẫu phụ thuộc người này.")
 
+    affected_direct_stts = [
+        lk["stt_lien_ket"] for lk in links if _is_direct_spouse_relation(lk.get("quan_he", ""))
+    ]
+    if not affected_direct_stts and _is_direct_spouse_relation(target.get("quan_he", "")):
+        affected_direct_stts = [target["stt_lien_ket"]]
+
+    _delete_spouse_links_matching(member_id, None, excel_path=excel_path)
+
+    deleted_main = False
     if _use_gsheets(excel_path):
         ss = _get_gsheet_spreadsheet()
         ws = ss.worksheet(SPOUSE_BRANCH_SHEET_NAME)
@@ -1840,25 +2225,26 @@ def delete_spouse_branch_member(member_id: int, excel_path=EXCEL_PATH) -> bool:
             parsed = _parse_spouse_branch_rows([SPOUSE_BRANCH_HEADERS, row])
             if parsed and parsed[0]["id"] == member_id:
                 ws.delete_rows(idx)
-                if _is_direct_spouse_relation(target.get("quan_he", "")):
-                    sync_person_spouses_from_branch(target["stt_lien_ket"], excel_path=excel_path, allow_clear=True)
-                return True
-        raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
-
-    wb = openpyxl.load_workbook(excel_path)
-    if SPOUSE_BRANCH_SHEET_NAME not in wb.sheetnames:
-        wb.close()
-        raise ValueError(f"Không tìm thấy sheet {SPOUSE_BRANCH_SHEET_NAME}.")
-    ws = wb[SPOUSE_BRANCH_SHEET_NAME]
-    for r in range(2, ws.max_row + 1):
-        row = [ws.cell(r, c).value for c in range(1, len(SPOUSE_BRANCH_HEADERS) + 1)]
-        parsed = _parse_spouse_branch_rows([SPOUSE_BRANCH_HEADERS, row])
-        if parsed and parsed[0]["id"] == member_id:
-            ws.delete_rows(r, 1)
-            wb.save(excel_path)
+                deleted_main = True
+                break
+    else:
+        wb = openpyxl.load_workbook(excel_path)
+        if SPOUSE_BRANCH_SHEET_NAME not in wb.sheetnames:
             wb.close()
-            if _is_direct_spouse_relation(target.get("quan_he", "")):
-                sync_person_spouses_from_branch(target["stt_lien_ket"], excel_path=excel_path, allow_clear=True)
-            return True
-    wb.close()
-    raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+            raise ValueError(f"Không tìm thấy sheet {SPOUSE_BRANCH_SHEET_NAME}.")
+        ws = wb[SPOUSE_BRANCH_SHEET_NAME]
+        for r in range(2, ws.max_row + 1):
+            row = [ws.cell(r, c).value for c in range(1, len(SPOUSE_BRANCH_HEADERS) + 1)]
+            parsed = _parse_spouse_branch_rows([SPOUSE_BRANCH_HEADERS, row])
+            if parsed and parsed[0]["id"] == member_id:
+                ws.delete_rows(r, 1)
+                deleted_main = True
+                break
+        wb.save(excel_path)
+        wb.close()
+
+    if not deleted_main:
+        raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+    for stt_sync in set(affected_direct_stts):
+        sync_person_spouses_from_branch(stt_sync, excel_path=excel_path, allow_clear=True)
+    return {"action": "deleted", "remaining_links": 0}
