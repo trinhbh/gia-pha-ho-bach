@@ -6742,42 +6742,76 @@
           groups.get(gKey).push(item);
         });
 
+        const _sbOrderWeight = (thuTu) => {
+          const raw = String(thuTu || "").trim().toLowerCase();
+          if (!raw) return 9999;
+          const m = raw.match(/\d+/);
+          if (m) return parseInt(m[0], 10);
+          const wMap = { "cả": 1, "trưởng": 1, "đầu": 1, "nhất": 1, "hai": 2, "nhì": 2, "ba": 3, "tư": 4, "bốn": 4, "năm": 5, "sáu": 6, "bảy": 7, "tám": 8, "chín": 9, "mười": 10, "út": 99 };
+          for (const [k, v] of Object.entries(wMap)) {
+            if (raw === k || raw.includes(k)) return v;
+          }
+          return 9000;
+        };
+        const _sbSortCompare = (a, b) => {
+          const wa = _sbOrderWeight(a.thu_tu), wb = _sbOrderWeight(b.thu_tu);
+          if (wa !== wb) return wa - wb;
+          const ya = parseInt(String(a.nam_sinh || "").match(/\d{4}/)?.[0] || "9999", 10);
+          const yb = parseInt(String(b.nam_sinh || "").match(/\d{4}/)?.[0] || "9999", 10);
+          if (ya !== yb) return ya - yb;
+          return (a.id || 0) - (b.id || 0);
+        };
+
         let html = "";
         groups.forEach((items, gName) => {
           const ids = new Set(items.map(x => x.id));
           const itemsById = new Map(items.map(x => [x.id, x]));
+          const partnersMap = new Map();
+          items.forEach(x => partnersMap.set(x.id, []));
+          items.forEach(x => {
+            const vcId = Number(x.id_vo_chong_ngoai || 0);
+            if (vcId && itemsById.has(vcId) && vcId !== x.id) {
+              if (!partnersMap.get(x.id).some(p => p.id === vcId)) partnersMap.get(x.id).push(itemsById.get(vcId));
+              if (!partnersMap.get(vcId).some(p => p.id === x.id)) partnersMap.get(vcId).push(x);
+            }
+          });
+
           const absorbedSpouseMap = new Map();
           const absorbedIds = new Set();
 
           items.forEach(x => {
             if (absorbedIds.has(x.id)) return;
-            const vcId = Number(x.id_vo_chong_ngoai || 0);
-            if (!vcId || !itemsById.has(vcId) || absorbedIds.has(vcId)) return;
-            const partner = itemsById.get(vcId);
-            const xHasPar = ids.has(x.id_cha_ngoai);
-            const pHasPar = ids.has(partner.id_cha_ngoai);
-            let host = x, guest = partner;
-            if (!xHasPar && pHasPar) {
-              host = partner; guest = x;
-            } else if (xHasPar === pHasPar) {
-              const xMale = (x.gioi_tinh || "").trim().toLowerCase() !== "nữ";
-              const pMale = (partner.gioi_tinh || "").trim().toLowerCase() !== "nữ";
-              if (!xMale && pMale) { host = partner; guest = x; }
-              else if (xMale === pMale && partner.id < x.id) { host = partner; guest = x; }
-            }
-            if (!ids.has(guest.id_cha_ngoai) && !absorbedSpouseMap.has(host.id)) {
-              absorbedSpouseMap.set(host.id, guest);
-              absorbedIds.add(guest.id);
-            }
+            const pList = partnersMap.get(x.id) || [];
+            if (!pList.length) return;
+            const xHasPar = ids.has(x.id_cha_ngoai) || ids.has(x.id_me_ngoai);
+            pList.forEach(partner => {
+              if (absorbedIds.has(partner.id)) return;
+              const pHasPar = ids.has(partner.id_cha_ngoai) || ids.has(partner.id_me_ngoai);
+              if (pHasPar && !xHasPar) return;
+              if (pHasPar === xHasPar) {
+                const xMale = (x.gioi_tinh || "").trim().toLowerCase() !== "nữ";
+                const pMale = (partner.gioi_tinh || "").trim().toLowerCase() !== "nữ";
+                if (!xMale && pMale) return;
+                if (xMale === pMale && partner.id < x.id) return;
+              }
+              if (!pHasPar) {
+                if (!absorbedSpouseMap.has(x.id)) absorbedSpouseMap.set(x.id, []);
+                absorbedSpouseMap.get(x.id).push(partner);
+                absorbedIds.add(partner.id);
+              }
+            });
           });
 
           const childrenMap = new Map();
           items.forEach(x => {
             if (absorbedIds.has(x.id)) return;
-            const pid = ids.has(x.id_cha_ngoai) ? x.id_cha_ngoai : 0;
+            let pid = 0;
+            if (ids.has(x.id_cha_ngoai)) pid = x.id_cha_ngoai;
+            else if (ids.has(x.id_me_ngoai)) pid = x.id_me_ngoai;
             if (!childrenMap.has(pid)) childrenMap.set(pid, []);
             childrenMap.get(pid).push(x);
           });
+          childrenMap.forEach(arr => arr.sort(_sbSortCompare));
 
           const renderMemberMeta = (m) => {
             const life = [m.nam_sinh ? `Sinh: ${m.nam_sinh}` : "", m.nam_mat ? `Mất: ${m.nam_mat}` : "", m.ngay_gio ? `Giỗ: ${m.ngay_gio}` : ""].filter(Boolean).join(" · ");
@@ -6805,27 +6839,34 @@
             if (!nodes.length) return "";
             return `<ul style="list-style:none; padding-left:${depth === 0 ? 0 : 20}px; margin:6px 0; border-left:${depth === 0 ? "none" : "2px solid #cbd5e1"};">` +
               nodes.map(n => {
-                const parentOut = !ids.has(n.id_cha_ngoai) && n.id_cha_ngoai && sbByIdAll.has(n.id_cha_ngoai)
-                  ? `<div style="font-size:0.78rem; color:#0f766e; margin-top:2px;">👆 Cha/Mẹ bên ngoại: <strong>${escapeHtml(sbByIdAll.get(n.id_cha_ngoai).ho_ten)}</strong></div>`
+                const bioParents = [];
+                if (n.id_cha_ngoai && sbByIdAll.has(n.id_cha_ngoai)) bioParents.push(`Cha đẻ: <strong>${escapeHtml(sbByIdAll.get(n.id_cha_ngoai).ho_ten)}</strong>`);
+                if (n.id_me_ngoai && sbByIdAll.has(n.id_me_ngoai)) bioParents.push(`Mẹ đẻ: <strong>${escapeHtml(sbByIdAll.get(n.id_me_ngoai).ho_ten)}</strong>`);
+                const parentOut = bioParents.length
+                  ? `<div style="font-size:0.79rem; color:#0f766e; margin-top:3px;">👨‍👩‍👧 ${bioParents.join(" &nbsp;•&nbsp; ")}</div>`
                   : "";
-                const paired = absorbedSpouseMap.get(n.id);
-                const pairedHtml = paired
-                  ? `<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px;">
+                const pairedList = absorbedSpouseMap.get(n.id) || [];
+                const pairedHtml = pairedList.length
+                  ? pairedList.map(paired => `<div style="margin-top:8px; padding:8px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px;">
                       <div>
                         <strong style="color:#92400e; font-size:0.9rem;">💍 ${escapeHtml(paired.ho_ten)}</strong>
                         <span style="font-size:0.76rem; color:#78350f; margin-left:6px;">(${escapeHtml(paired.gioi_tinh || "Nữ")}${paired.quan_he ? ` · ${escapeHtml(paired.quan_he)}` : ""})</span>
                       </div>
                       ${renderMemberMeta(paired)}
-                    </div>`
-                  : (!paired && n.id_vo_chong_ngoai && sbByIdAll.has(n.id_vo_chong_ngoai) && !itemsById.has(n.id_vo_chong_ngoai)
+                    </div>`).join("")
+                  : (n.id_vo_chong_ngoai && sbByIdAll.has(n.id_vo_chong_ngoai) && !itemsById.has(n.id_vo_chong_ngoai)
                       ? `<div style="font-size:0.78rem; color:#92400e; margin-top:3px;">💍 Vợ/Chồng: <strong>${escapeHtml(sbByIdAll.get(n.id_vo_chong_ngoai).ho_ten)}</strong></div>`
                       : "");
+                const orderBadge = n.thu_tu
+                  ? `<span style="display:inline-block; background:#e0f2fe; color:#0369a1; border-radius:10px; padding:1px 8px; font-size:0.74rem; font-weight:600; margin-left:6px;">Con thứ ${escapeHtml(n.thu_tu)}</span>`
+                  : "";
                 return `
                   <li style="margin:8px 0; padding:10px 12px; background:${depth === 0 ? "#f0fdf4" : "#f8fafc"}; border:1px solid ${depth === 0 ? "#bbf7d0" : "#e2e8f0"}; border-radius:8px;">
                     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
                       <div>
                         <strong style="color:#0f766e; font-size:0.96rem;">${escapeHtml(n.ho_ten)}</strong>
                         <span style="font-size:0.78rem; color:#475569; margin-left:6px;">(${escapeHtml(n.gioi_tinh || "Nam")}${n.quan_he ? ` · ${escapeHtml(n.quan_he)}` : ""})</span>
+                        ${orderBadge}
                       </div>
                     </div>
                     ${parentOut}

@@ -497,7 +497,9 @@ class SpouseBranchPayload(BaseModel):
     ho_ten: str
     gioi_tinh: Optional[str] = "Nam"
     id_cha_ngoai: Optional[int] = 0
+    id_me_ngoai: Optional[int] = 0
     id_vo_chong_ngoai: Optional[int] = 0
+    thu_tu: Optional[Union[int, str]] = ""
     nam_sinh: Optional[str] = ""
     nam_mat: Optional[str] = ""
     ngay_gio: Optional[str] = ""
@@ -574,7 +576,7 @@ def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, back
         allowed_set = svc.get_authorized_stt_set(user, people)
         linked_stts = [lk["stt_lien_ket"] for lk in (existing.get("links") or [])] or [existing["stt_lien_ket"]]
         if allowed_set is not None and any(s not in allowed_set for s in linked_stts):
-            personal_keys = ("ho_ten", "gioi_tinh", "id_cha_ngoai", "id_vo_chong_ngoai", "nam_sinh", "nam_mat", "ngay_gio", "mo_phan", "sdt", "dia_chi", "ghi_chu", "mo_phan_gps")
+            personal_keys = ("ho_ten", "gioi_tinh", "id_cha_ngoai", "id_me_ngoai", "id_vo_chong_ngoai", "thu_tu", "nam_sinh", "nam_mat", "ngay_gio", "mo_phan", "sdt", "dia_chi", "ghi_chu", "mo_phan_gps")
             p_data = payload.model_dump()
             changed_personal = any(str(p_data.get(k) or "").strip() != str(existing.get(k) or "").strip() for k in personal_keys)
             if changed_personal:
