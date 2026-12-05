@@ -375,14 +375,14 @@ def _complete_oauth_login(
             print(f"[auth] Khong ghi duoc audit_log: {exc}")
         raise HTTPException(
             status_code=403,
-            detail=f"PENDING|⏳ Tài khoản '{name}' ({rec['email']}) đã được gửi yêu cầu xét duyệt và đang chờ được phê duyệt. Vui lòng liên hệ https://www.facebook.com/trinhbh/directory_contact_info để được hỗ trợ.",
+            detail=f"PENDING|⏳ Tài khoản '{name}' ({rec['email']}) đang chờ được phê duyệt, chờ trong giây lát hoặc vui lòng liên hệ quản trị để được hỗ trợ.",
         )
 
     st_low = str(rec.get("status") or "").strip().lower()
     if any(k in st_low for k in ("chờ", "cho duyet", "pending")):
         raise HTTPException(
             status_code=403,
-            detail=f"PENDING|⏳ Tài khoản '{rec['name']}' ({rec['email']}) đang chờ được phê duyệt. Vui lòng liên hệ https://www.facebook.com/trinhbh/directory_contact_info để được hỗ trợ.",
+            detail=f"PENDING|⏳ Tài khoản '{rec['name']}' ({rec['email']}) đang chờ được phê duyệt, chờ trong giây lát hoặc vui lòng liên hệ quản trị để được hỗ trợ.",
         )
     raise HTTPException(
         status_code=403,
