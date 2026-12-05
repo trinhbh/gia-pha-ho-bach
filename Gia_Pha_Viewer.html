@@ -6762,8 +6762,13 @@
           return (a.id || 0) - (b.id || 0);
         };
 
-        let html = "";
+        let html = `<div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+          <button type="button" onclick="toggleAllSbViewNodes(true)" style="background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:4px 10px; border-radius:6px; font-size:0.8rem; font-weight:600; cursor:pointer;">➕ Mở tất cả</button>
+          <button type="button" onclick="toggleAllSbViewNodes(false)" style="background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:4px 10px; border-radius:6px; font-size:0.8rem; font-weight:600; cursor:pointer;">➖ Thu gọn tất cả</button>
+        </div>`;
+        let groupIdx = 0;
         groups.forEach((items, gName) => {
+          const curGroupIdx = groupIdx++;
           const ids = new Set(items.map(x => x.id));
           const itemsById = new Map(items.map(x => [x.id, x]));
           const partnersMap = new Map();
@@ -6866,34 +6871,84 @@
                 const orderBadge = n.thu_tu
                   ? `<span style="display:inline-block; background:#e0f2fe; color:#0369a1; border-radius:10px; padding:1px 8px; font-size:0.74rem; font-weight:600; margin-left:6px;">Con thứ ${escapeHtml(n.thu_tu)}</span>`
                   : "";
+                const childKids = childrenMap.get(n.id) || [];
+                const childToggleBtn = childKids.length
+                  ? `<button type="button" id="sbview-toggle-${n.id}" class="sbv-node-toggle" data-count="${childKids.length}" onclick="toggleSbViewNode(${n.id})" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; padding:2px 8px; border-radius:6px; font-size:0.76rem; font-weight:600; cursor:pointer;">– (${childKids.length} con)</button>`
+                  : "";
+                const subTreeHtml = childKids.length
+                  ? `<div id="sbview-children-${n.id}" class="sbv-children-wrap">${renderSubTree(n.id, depth + 1)}</div>`
+                  : "";
                 return `
                   <li style="margin:8px 0; padding:10px 12px; background:${depth === 0 ? "#f0fdf4" : "#f8fafc"}; border:1px solid ${depth === 0 ? "#bbf7d0" : "#e2e8f0"}; border-radius:8px;">
-                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                       <div>
                         <strong style="color:#0f766e; font-size:0.96rem;">${escapeHtml(n.ho_ten)}</strong>
                         <span style="font-size:0.78rem; color:#475569; margin-left:6px;">(${escapeHtml(n.gioi_tinh || "Nam")}${n.quan_he ? ` · ${escapeHtml(n.quan_he)}` : ""})</span>
                         ${orderBadge}
                       </div>
+                      ${childToggleBtn}
                     </div>
                     ${parentOut}
                     ${renderMemberMeta(n)}
                     ${pairedHtml}
-                    ${renderSubTree(n.id, depth + 1)}
+                    ${subTreeHtml}
                   </li>
                 `;
               }).join("") + `</ul>`;
           };
 
           html += `
-            <div style="margin-bottom:18px;">
-              <h4 style="color:var(--primary); margin:0 0 8px 0; font-size:0.98rem;">🌿 Phối ngẫu cầu nối: ${escapeHtml(gName)} (${items.length} người)</h4>
-              ${renderSubTree(0, 0)}
+            <div style="margin-bottom:18px; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; background:#fff;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;" onclick="toggleSbViewGroup(${curGroupIdx})">
+                <h4 style="color:var(--primary); margin:0; font-size:0.98rem;">🌿 Phối ngẫu cầu nối: ${escapeHtml(gName)} (${items.length} người)</h4>
+                <button type="button" id="sbview-gtoggle-${curGroupIdx}" class="sbv-group-toggle" style="background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:2px 9px; border-radius:6px; font-size:0.78rem; font-weight:700; cursor:pointer;">– Ẩn nhóm</button>
+              </div>
+              <div id="sbview-group-${curGroupIdx}" class="sbv-group-wrap" style="margin-top:8px;">
+                ${renderSubTree(0, 0)}
+              </div>
             </div>
           `;
         });
         bodyEl.innerHTML = html;
       }
       document.getElementById("spouseBranchViewModal").classList.add("active");
+    }
+
+    function toggleSbViewGroup(idx) {
+      const wrap = document.getElementById(`sbview-group-${idx}`);
+      const btn = document.getElementById(`sbview-gtoggle-${idx}`);
+      if (!wrap) return;
+      const hidden = wrap.style.display === "none";
+      wrap.style.display = hidden ? "block" : "none";
+      if (btn) btn.textContent = hidden ? "– Ẩn nhóm" : "+ Hiện nhóm";
+    }
+
+    function toggleSbViewNode(id) {
+      const wrap = document.getElementById(`sbview-children-${id}`);
+      const btn = document.getElementById(`sbview-toggle-${id}`);
+      if (!wrap) return;
+      const hidden = wrap.style.display === "none";
+      wrap.style.display = hidden ? "block" : "none";
+      if (btn) {
+        const cnt = btn.getAttribute("data-count") || "";
+        btn.textContent = `${hidden ? "–" : "+"} (${cnt} con)`;
+      }
+    }
+
+    function toggleAllSbViewNodes(expand) {
+      document.querySelectorAll("#sbViewBody .sbv-group-wrap").forEach(el => {
+        el.style.display = "block";
+      });
+      document.querySelectorAll("#sbViewBody .sbv-group-toggle").forEach(btn => {
+        btn.textContent = "– Ẩn nhóm";
+      });
+      document.querySelectorAll("#sbViewBody .sbv-children-wrap").forEach(el => {
+        el.style.display = expand ? "block" : "none";
+      });
+      document.querySelectorAll("#sbViewBody .sbv-node-toggle").forEach(btn => {
+        const cnt = btn.getAttribute("data-count") || "";
+        btn.textContent = `${expand ? "–" : "+"} (${cnt} con)`;
+      });
     }
 
     function closeSpouseBranchViewModal(e) {
