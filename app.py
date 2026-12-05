@@ -246,7 +246,10 @@ def serve_viewer(request: Request):
     if not _get_current_user(request):
         return _unauthorized_viewer_page()
     result = svc.export_public_html(output_path=svc.HTML_TEMPLATE_PATH, hide_private=False, write_to_disk=not svc.is_gsheets_enabled())
-    return HTMLResponse(content=result["html_content"])
+    return HTMLResponse(
+        content=result["html_content"],
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache"},
+    )
 
 
 @app.get("/public-preview", response_class=HTMLResponse)
