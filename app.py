@@ -76,6 +76,7 @@ class UserAccessPayload(BaseModel):
     name: Optional[str] = None
     note: Optional[str] = None
     row_idx: Optional[int] = None
+    person_stt: Optional[int] = None
 
 
 def _set_session_cookie(response: Response, request: Request, user_info: dict):
@@ -359,6 +360,7 @@ def _complete_oauth_login(
             "is_super_admin": (not auth.is_viewer_role(authorized["role"])) and (not _is_scoped_user(authorized)),
             "allowed_cans": authorized.get("allowed_cans"),
             "allowed_nodes": authorized.get("allowed_nodes") or [],
+            "person_stt": authorized.get("person_stt", 0),
             "picture": picture,
         }
         _set_session_cookie(response, request, user_info)
@@ -373,14 +375,14 @@ def _complete_oauth_login(
             print(f"[auth] Khong ghi duoc audit_log: {exc}")
         raise HTTPException(
             status_code=403,
-            detail=f"PENDING|⏳ Tài khoản '{name}' ({rec['email']}) đã được gửi yêu cầu xét duyệt. Vui lòng chờ Admin họ Bạch phê duyệt!",
+            detail=f"PENDING|⏳ Tài khoản '{name}' ({rec['email']}) đã được gửi yêu cầu xét duyệt và đang chờ được phê duyệt. Vui lòng liên hệ https://www.facebook.com/trinhbh/directory_contact_info để được hỗ trợ.",
         )
 
     st_low = str(rec.get("status") or "").strip().lower()
     if any(k in st_low for k in ("chờ", "cho duyet", "pending")):
         raise HTTPException(
             status_code=403,
-            detail=f"PENDING|⏳ Tài khoản '{rec['name']}' ({rec['email']}) đang chờ Admin họ Bạch xét duyệt.",
+            detail=f"PENDING|⏳ Tài khoản '{rec['name']}' ({rec['email']}) đang chờ được phê duyệt. Vui lòng liên hệ https://www.facebook.com/trinhbh/directory_contact_info để được hỗ trợ.",
         )
     raise HTTPException(
         status_code=403,
@@ -720,8 +722,10 @@ def update_user_for_admin(payload: UserAccessPayload, background_tasks: Backgrou
             name=payload.name,
             note=payload.note,
             row_idx=payload.row_idx,
+            person_stt=payload.person_stt,
         )
-        background_tasks.add_task(svc.append_audit_log, user["email"], "Xét duyệt thành viên", updated["email"], f"{updated['role']} • {updated['status']}")
+        pstt_txt = f" • #{updated['person_stt']}" if updated.get("person_stt") else ""
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Xét duyệt thành viên", updated["email"], f"{updated['role']} • {updated['status']}{pstt_txt}")
         return {"status": "ok", "user": updated, "message": f"Đã cập nhật '{updated['name']}' ({updated['role']} - {updated['status']})."}
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

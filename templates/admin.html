@@ -683,13 +683,14 @@
                                 <th>Định danh (Email / FB)</th>
                                 <th>Họ tên</th>
                                 <th>Ghi chú / Tự giới thiệu</th>
+                                <th>ID Gia Phả</th>
                                 <th>Vai trò</th>
                                 <th>Trạng thái</th>
                                 <th style="text-align:right;">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody id="adminUsersBody">
-                            <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:16px;">Đang tải...</td></tr>
+                            <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:16px;">Đang tải...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -3205,7 +3206,7 @@
                 box.style.background = isPending ? "#fffbeb" : "#fef2f2";
                 box.style.border = isPending ? "1px solid #fde68a" : "1px solid #fecaca";
                 box.style.color = isPending ? "#92400e" : "#991b1b";
-                box.innerHTML = `${escapeHtml(cleanTxt)}${isPending ? '<div style="margin-top:6px; font-size:0.82rem;">Sau khi Admin duyệt xong, bạn chỉ cần tải lại trang (<code>F5</code>) và bấm đăng nhập lại.</div>' : ""}`;
+                box.innerHTML = `${escapeHtml(cleanTxt)}${isPending ? '<div style="margin-top:8px; font-size:0.84rem;">👉 Vui lòng liên hệ <a href="https://www.facebook.com/trinhbh/directory_contact_info" target="_blank" rel="noopener noreferrer" style="color:#7b1e1e; font-weight:700; text-decoration:underline;">Facebook Admin Họ Bạch</a> để được hỗ trợ phê duyệt nhanh.<br><span style="color:#6b7280; font-size:0.8rem;">Sau khi Admin duyệt xong, bạn chỉ cần tải lại trang (<code>F5</code>) và đăng nhập lại.</span></div>' : ""}`;
             }
         }
 
@@ -3328,9 +3329,11 @@
             const tbody = document.getElementById("adminUsersBody");
             if (!tbody) return;
             if (!_adminUsersList.length) {
-                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:16px;">Chưa có tài khoản nào trong sheet nguoi_dung.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--muted); padding:16px;">Chưa có tài khoản nào trong sheet nguoi_dung.</td></tr>`;
                 return;
             }
+            const peopleList = (appData && Array.isArray(appData.people)) ? appData.people : [];
+            const peopleByStt = new Map(peopleList.map(p => [Number(p.stt), p]));
             const sorted = [..._adminUsersList].sort((a, b) => {
                 const aPend = /chờ|pending/i.test(a.status || "") ? 0 : 1;
                 const bPend = /chờ|pending/i.test(b.status || "") ? 0 : 1;
@@ -3339,11 +3342,18 @@
             tbody.innerHTML = sorted.map((u, idx) => {
                 const isPending = /chờ|pending/i.test(u.status || "");
                 const safeEmail = escapeHtml(u.email);
+                const pstt = Number(u.person_stt || 0);
+                const matchedP = pstt > 0 ? peopleByStt.get(pstt) : null;
+                const matchedLabel = matchedP ? `${escapeHtml(matchedP.ho_ten)} (${escapeHtml(matchedP.doi || "")})` : (pstt > 0 ? `#${pstt}` : "");
                 return `
                     <tr style="${isPending ? "background:#fffbeb;" : ""}">
                         <td><code style="font-size:0.82rem;">${safeEmail}</code></td>
                         <td><strong>${escapeHtml(u.name)}</strong></td>
                         <td style="font-size:0.82rem; color:var(--muted);">${escapeHtml(u.note || "—")}</td>
+                        <td>
+                            <input type="text" id="u_pstt_${idx}" value="${pstt > 0 ? pstt : ""}" list="userPersonPresets" placeholder="VD: 1" style="padding:5px 8px; border:1px solid #d1d5db; border-radius:6px; font-size:0.84rem; width:90px;">
+                            ${matchedLabel ? `<div style="font-size:0.74rem; color:#0f766e; margin-top:2px;">#${pstt} ${matchedLabel}</div>` : ""}
+                        </td>
                         <td>
                             <input type="text" id="u_role_${idx}" value="${escapeHtml(u.role)}" list="rolePresets" style="padding:5px 8px; border:1px solid #d1d5db; border-radius:6px; font-size:0.84rem; width:145px;">
                         </td>
@@ -3361,16 +3371,20 @@
                         </td>
                     </tr>
                 `;
-            }).join("") + `<datalist id="rolePresets"><option value="Viewer"></option><option value="Editor Can 1"></option><option value="Editor Can 2"></option><option value="Editor Can 3"></option><option value="Editor Can 4"></option><option value="Admin"></option></datalist>`;
+            }).join("")
+            + `<datalist id="rolePresets"><option value="Viewer"></option><option value="Editor Can 1"></option><option value="Editor Can 2"></option><option value="Editor Can 3"></option><option value="Editor Can 4"></option><option value="Admin"></option></datalist>`
+            + `<datalist id="userPersonPresets">${peopleList.map(p => `<option value="${p.stt}">${escapeHtml(p.ho_ten)} (${escapeHtml(p.can)} - ${escapeHtml(p.doi)})</option>`).join("")}</datalist>`;
         }
 
         async function saveAdminUserRow(email, idx, rowIdx, forceStatus = null) {
             const role = document.getElementById(`u_role_${idx}`)?.value.trim() || "Viewer";
             const status = forceStatus || document.getElementById(`u_status_${idx}`)?.value || "Hoạt động";
+            const rawPstt = String(document.getElementById(`u_pstt_${idx}`)?.value || "").replace(/[^0-9]/g, "");
+            const person_stt = rawPstt ? parseInt(rawPstt, 10) : 0;
             const res = await fetch("/api/admin/users", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, role, status, row_idx: rowIdx }),
+                body: JSON.stringify({ email, role, status, row_idx: rowIdx, person_stt }),
             });
             const data = await res.json();
             if (!res.ok) {
