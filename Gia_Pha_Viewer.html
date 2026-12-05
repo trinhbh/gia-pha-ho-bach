@@ -6819,6 +6819,7 @@
 
           const absorbedSpouseMap = new Map();
           const absorbedIds = new Set();
+          const absorbedHostByGuest = new Map();
 
           items.forEach(x => {
             if (absorbedIds.has(x.id)) return;
@@ -6839,6 +6840,7 @@
                 if (!absorbedSpouseMap.has(x.id)) absorbedSpouseMap.set(x.id, []);
                 absorbedSpouseMap.get(x.id).push(partner);
                 absorbedIds.add(partner.id);
+                absorbedHostByGuest.set(partner.id, x.id);
               }
             });
           });
@@ -6847,8 +6849,10 @@
           items.forEach(x => {
             if (absorbedIds.has(x.id)) return;
             let pid = 0;
-            if (ids.has(x.id_cha_ngoai)) pid = x.id_cha_ngoai;
-            else if (ids.has(x.id_me_ngoai)) pid = x.id_me_ngoai;
+            if (ids.has(x.id_cha_ngoai) && !absorbedIds.has(x.id_cha_ngoai)) pid = x.id_cha_ngoai;
+            else if (ids.has(x.id_me_ngoai) && !absorbedIds.has(x.id_me_ngoai)) pid = x.id_me_ngoai;
+            else if (absorbedHostByGuest.has(x.id_cha_ngoai)) pid = absorbedHostByGuest.get(x.id_cha_ngoai);
+            else if (absorbedHostByGuest.has(x.id_me_ngoai)) pid = absorbedHostByGuest.get(x.id_me_ngoai);
             if (!childrenMap.has(pid)) childrenMap.set(pid, []);
             childrenMap.get(pid).push(x);
           });

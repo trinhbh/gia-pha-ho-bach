@@ -23349,14 +23349,15 @@
           const itemsById = new Map(items.map(x => [x.id, x]));
           const absorbedSpouseMap = new Map();
           const absorbedIds = new Set();
+          const absorbedHostByGuest = new Map();
 
           items.forEach(x => {
             if (absorbedIds.has(x.id)) return;
             const vcId = Number(x.id_vo_chong_ngoai || 0);
             if (!vcId || !itemsById.has(vcId) || absorbedIds.has(vcId)) return;
             const partner = itemsById.get(vcId);
-            const xHasPar = ids.has(x.id_cha_ngoai);
-            const pHasPar = ids.has(partner.id_cha_ngoai);
+            const xHasPar = ids.has(x.id_cha_ngoai) || ids.has(x.id_me_ngoai);
+            const pHasPar = ids.has(partner.id_cha_ngoai) || ids.has(partner.id_me_ngoai);
             let host = x, guest = partner;
             if (!xHasPar && pHasPar) {
               host = partner; guest = x;
@@ -23366,16 +23367,21 @@
               if (!xMale && pMale) { host = partner; guest = x; }
               else if (xMale === pMale && partner.id < x.id) { host = partner; guest = x; }
             }
-            if (!ids.has(guest.id_cha_ngoai) && !absorbedSpouseMap.has(host.id)) {
+            if (!ids.has(guest.id_cha_ngoai) && !ids.has(guest.id_me_ngoai) && !absorbedSpouseMap.has(host.id)) {
               absorbedSpouseMap.set(host.id, guest);
               absorbedIds.add(guest.id);
+              absorbedHostByGuest.set(guest.id, host.id);
             }
           });
 
           const childrenMap = new Map();
           items.forEach(x => {
             if (absorbedIds.has(x.id)) return;
-            const pid = ids.has(x.id_cha_ngoai) ? x.id_cha_ngoai : 0;
+            let pid = 0;
+            if (ids.has(x.id_cha_ngoai) && !absorbedIds.has(x.id_cha_ngoai)) pid = x.id_cha_ngoai;
+            else if (ids.has(x.id_me_ngoai) && !absorbedIds.has(x.id_me_ngoai)) pid = x.id_me_ngoai;
+            else if (absorbedHostByGuest.has(x.id_cha_ngoai)) pid = absorbedHostByGuest.get(x.id_cha_ngoai);
+            else if (absorbedHostByGuest.has(x.id_me_ngoai)) pid = absorbedHostByGuest.get(x.id_me_ngoai);
             if (!childrenMap.has(pid)) childrenMap.set(pid, []);
             childrenMap.get(pid).push(x);
           });
