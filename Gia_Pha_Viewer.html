@@ -6900,6 +6900,34 @@
                 const orderBadge = n.thu_tu
                   ? `<span style="display:inline-block; background:#e0f2fe; color:#0369a1; border-radius:10px; padding:1px 8px; font-size:0.74rem; font-weight:600; margin-left:6px;">Con thứ ${escapeHtml(n.thu_tu)}</span>`
                   : "";
+                const mainRefHtml = (() => {
+                  const spLinks = (n._allLinks || []).filter(lk => /^(vợ\s*\/\s*chồng|vợ|chồng|phối ngẫu)/i.test(String(lk.quan_he || "").trim()));
+                  if (!spLinks.length) return "";
+                  const blocks = [];
+                  spLinks.forEach(lk => {
+                    const lp = pBySttAll.get(lk.stt_lien_ket);
+                    if (!lp) return;
+                    let mKids = people.filter(p => p.id_cha === lp.stt);
+                    if (!mKids.length) return;
+                    const spList = String(lp.phoi_ngau || "").split(";").map(s => s.trim()).filter(Boolean);
+                    if (spList.length > 1 && n.ho_ten) {
+                      const nLow = n.ho_ten.trim().toLowerCase();
+                      const filtered = mKids.filter(k => !k.me || k.me.toLowerCase().includes(nLow) || nLow.includes(k.me.toLowerCase()));
+                      if (filtered.length) mKids = filtered;
+                    }
+                    mKids = [...mKids].sort((a, b) => (_sbOrderWeight(a.thu_tu) - _sbOrderWeight(b.thu_tu)) || (a.stt - b.stt));
+                    const itemsHtml = mKids.map(k => {
+                      const kOrd = k.thu_tu ? ` <span style="background:#e0f2fe; color:#0369a1; border-radius:8px; padding:0 6px; font-size:0.72rem; font-weight:600;">Thứ ${escapeHtml(k.thu_tu)}</span>` : "";
+                      const kYr = k.nam_sinh ? ` (${escapeHtml(k.nam_sinh)})` : "";
+                      return `<button type="button" onclick="closeSpouseBranchViewModal(); openModal(${k.stt});" style="background:#fff; border:1px solid #bfdbfe; color:#1e40af; border-radius:6px; padding:3px 9px; font-size:0.79rem; font-weight:600; cursor:pointer; text-align:left;">👤 ${escapeHtml(k.ten)}${kYr}${kOrd}</button>`;
+                    }).join("");
+                    blocks.push(`<div style="margin-top:8px; padding:8px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px;">
+                      <div style="font-size:0.78rem; font-weight:700; color:#1e3a8a; margin-bottom:5px;">🌳 Con trên cây chính cùng #${lp.stt} ${escapeHtml(lp.ten)} (${mKids.length} người):</div>
+                      <div style="display:flex; flex-wrap:wrap; gap:6px;">${itemsHtml}</div>
+                    </div>`);
+                  });
+                  return blocks.join("");
+                })();
                 const childKids = childrenMap.get(n.id) || [];
                 const childToggleBtn = childKids.length
                   ? `<button type="button" id="sbview-toggle-${n.id}" class="sbv-node-toggle" data-count="${childKids.length}" onclick="toggleSbViewNode(${n.id})" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; padding:2px 8px; border-radius:6px; font-size:0.76rem; font-weight:600; cursor:pointer;">– (${childKids.length} con)</button>`
@@ -6920,6 +6948,7 @@
                     ${parentOut}
                     ${renderMemberMeta(n)}
                     ${pairedHtml}
+                    ${mainRefHtml}
                     ${subTreeHtml}
                   </li>
                 `;

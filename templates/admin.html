@@ -2543,6 +2543,35 @@
 
                     const linksCount = (n.links || []).length;
                     const delTitle = linksCount >= 2 ? "Gỡ liên kết khỏi nhánh này" : "Xóa thành viên này";
+                    const mainRefHtml = (() => {
+                        const peopleArr = (appData && Array.isArray(appData.people)) ? appData.people : [];
+                        const pMap = new Map(peopleArr.map(p => [p.stt, p]));
+                        const spLinks = (n.links || []).filter(lk => /^(vợ\s*\/\s*chồng|vợ|chồng|phối ngẫu)/i.test(String(lk.quan_he || "").trim()));
+                        if (!spLinks.length) return "";
+                        const blocks = [];
+                        spLinks.forEach(lk => {
+                            const lp = pMap.get(lk.stt_lien_ket);
+                            if (!lp) return;
+                            let mKids = peopleArr.filter(p => p.id_cha === lp.stt);
+                            if (!mKids.length) return;
+                            const spList = String(lp.phoi_ngau || "").split(";").map(s => s.trim()).filter(Boolean);
+                            if (spList.length > 1 && n.ho_ten) {
+                                const nLow = n.ho_ten.trim().toLowerCase();
+                                const filtered = mKids.filter(k => !k.me || k.me.toLowerCase().includes(nLow) || nLow.includes(k.me.toLowerCase()));
+                                if (filtered.length) mKids = filtered;
+                            }
+                            mKids = [...mKids].sort((a, b) => (_sbOrderWeight(a.thu_tu) - _sbOrderWeight(b.thu_tu)) || (a.stt - b.stt));
+                            const itemsHtml = mKids.map(k => {
+                                const kOrd = k.thu_tu ? ` (Thứ ${escapeHtml(k.thu_tu)})` : "";
+                                return `<button type="button" class="btn btn-light btn-sm" style="padding:2px 8px; font-size:0.75rem; border-color:#bfdbfe; color:#1e40af;" onclick="openPersonModal(${k.stt})">👤 ${escapeHtml(k.ho_ten)}${kOrd}</button>`;
+                            }).join("");
+                            blocks.push(`<div style="margin-top:6px; padding:6px 8px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px;">
+                                <div style="font-size:0.75rem; font-weight:700; color:#1e3a8a; margin-bottom:4px;">🌳 Con trên cây chính cùng #${lp.stt} ${escapeHtml(lp.ho_ten)} (${mKids.length}):</div>
+                                <div style="display:flex; flex-wrap:wrap; gap:5px;">${itemsHtml}</div>
+                            </div>`);
+                        });
+                        return blocks.join("");
+                    })();
 
                     return `
                         <li class="atree-item${hasKids && isCollapsed ? " collapsed" : ""}" id="sbtree-item-${n.id}">
@@ -2561,6 +2590,7 @@
                                         ${[years, n.ngay_gio ? `Giỗ: ${escapeHtml(n.ngay_gio)}` : "", n.sdt ? `📞 ${escapeHtml(n.sdt)}` : "", n.mo_phan ? `🪦 ${escapeHtml(n.mo_phan)}` : ""].filter(Boolean).join(" &nbsp;•&nbsp; ") || ""}
                                     </div>
                                     ${pairedHtml}
+                                    ${mainRefHtml}
                                 </div>
                                 <div class="atree-actions">
                                     ${hasKids ? `<button type="button" class="atree-toggle" onclick="toggleSpouseTreeNode(${n.id})">${isCollapsed ? "+" : "–"} (${kids.length} con)</button>` : ""}
