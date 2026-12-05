@@ -273,7 +273,7 @@ def _legal_page_html(title: str, body_html: str) -> HTMLResponse:
     return HTMLResponse(content=html)
 
 
-@app.get("/privacy-policy", response_class=HTMLResponse)
+@app.api_route("/privacy-policy", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def serve_privacy_policy():
     body = """
     <p><strong>Hệ thống Gia Phả Họ Bạch</strong> (<code>https://gia-pha-ho-bach.onrender.com/</code>) là cổng thông tin nội bộ dành cho con cháu và người thân dòng họ Bạch.</p>
@@ -293,7 +293,7 @@ def serve_privacy_policy():
     return _legal_page_html("Chính Sách Quyền Riêng Tư", body)
 
 
-@app.get("/data-deletion", response_class=HTMLResponse)
+@app.api_route("/data-deletion", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def serve_data_deletion():
     body = """
     <p>Nếu bạn đã đăng nhập vào <strong>Hệ thống Gia Phả Họ Bạch</strong> bằng tài khoản Facebook hoặc Google và muốn xóa dữ liệu tài khoản của mình khỏi hệ thống, vui lòng thực hiện theo một trong hai cách sau:</p>
@@ -311,7 +311,7 @@ def serve_data_deletion():
     return _legal_page_html("Hướng Dẫn Xóa Dữ Liệu Người Dùng", body)
 
 
-@app.get("/terms", response_class=HTMLResponse)
+@app.api_route("/terms", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def serve_terms():
     body = """
     <p>Trang web <strong>Gia Phả Họ Bạch</strong> phục vụ mục đích lưu giữ, tra cứu gia phả và lịch kỵ giỗ trong nội bộ dòng họ.</p>
