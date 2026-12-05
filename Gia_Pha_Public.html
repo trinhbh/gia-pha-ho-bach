@@ -22817,18 +22817,25 @@
 
     // LỌC DỮ LIỆU
     function filterRecords() {
-      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      const q = _normTreeSearch(document.getElementById("searchInput").value);
       const can = document.getElementById("canFilter").value;
       const doi = document.getElementById("doiFilter").value;
+      const sbMap = q ? _buildSpouseBranchSearchMap() : null;
 
       const filtered = people.filter(p => {
         const matchCan = (can === "ALL") || (p.can === can);
         const matchDoi = (doi === "ALL") || (p.doi === doi);
+        if (!matchCan || !matchDoi) return false;
+        if (!q) return true;
 
-        const searchStr = `${p.ten} ${p.huy} ${p.nam_sinh} ${p.nam_mat} ${p.ngay_mat || ""} ${p.ngay_gio} ${p.cha} ${p.me} ${p.phoi_ngau} ${p.mo_phan} ${p.ghi_chu} ${p.sdt || ""} ${p.dia_chi || ""} ${p.nghe_nghiep || ""}`.toLowerCase();
-        const matchQuery = !q || searchStr.includes(q);
+        const searchStr = _normTreeSearch([
+          p.ma, p.ten, p.huy, p.nam_sinh, p.nam_mat, p.ngay_mat, p.ngay_gio,
+          p.cha, p.me, p.phoi_ngau, p.mo_phan, p.ghi_chu, p.sdt, p.dia_chi, p.nghe_nghiep
+        ].filter(Boolean).join(" "));
+        if (searchStr.includes(q)) return true;
 
-        return matchCan && matchDoi && matchQuery;
+        const sbExtra = sbMap && p.stt ? sbMap.get(Number(p.stt)) : "";
+        return Boolean(sbExtra && sbExtra.includes(q));
       });
 
       renderTable(filtered);
