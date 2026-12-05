@@ -312,6 +312,9 @@
             color: #fff;
         }
         .atree-toolbar {
+            position: sticky;
+            top: 8px;
+            z-index: 35;
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
@@ -319,9 +322,11 @@
             justify-content: space-between;
             margin-bottom: 12px;
             padding: 10px 12px;
-            background: #faf8f5;
+            background: rgba(250, 248, 245, 0.97);
+            backdrop-filter: blur(4px);
             border: 1px solid var(--border);
             border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
         }
         .atree-pills { display: flex; flex-wrap: wrap; gap: 6px; }
         .atree-pill {
@@ -1447,8 +1452,17 @@
             }
             requestAnimationFrame(() => {
                 const rect = target.getBoundingClientRect();
-                const targetTop = Math.max(0, rect.top + window.scrollY - Math.round(window.innerHeight * 0.32));
+                const targetTop = Math.max(0, rect.top + window.scrollY - Math.round(window.innerHeight * 0.36));
                 window.scrollTo({ top: targetTop, behavior: "smooth" });
+                const topEl = document.getElementById("searchInput");
+                const treeEl = document.getElementById("treeSearchInput");
+                if (topEl && treeEl && document.activeElement === topEl && targetTop > 120) {
+                    treeEl.focus({ preventScroll: true });
+                    const len = treeEl.value.length;
+                    if (typeof treeEl.setSelectionRange === "function") {
+                        treeEl.setSelectionRange(len, len);
+                    }
+                }
             });
         }
 
