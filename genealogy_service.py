@@ -846,7 +846,8 @@ def register_pending_user(email: str, name: str, note: str = "", excel_path=EXCE
             if ws.col_count <= note_col:
                 ws.add_cols(note_col + 1 - ws.col_count)
             ws.update(f"{col_ltr}{header_idx + 1}", [["Ghi chú"]], value_input_option="USER_ENTERED")
-        ws.append_row(new_row, value_input_option="USER_ENTERED", table_range="A1")
+        anchor_row = (header_idx + 1) if header_idx is not None else 1
+        ws.append_row(new_row, value_input_option="USER_ENTERED", table_range=f"A{anchor_row}")
     else:
         wb = openpyxl.load_workbook(excel_path)
         if USER_SHEET_NAME not in wb.sheetnames:
