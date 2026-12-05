@@ -1719,7 +1719,7 @@
                 <th style="min-width: 120px;">Năm sinh / mất</th>
                 <th style="min-width: 110px;">Ngày giỗ ÂL</th>
                 <th style="min-width: 180px;">Cha / Mẹ</th>
-                <th style="min-width: 180px;">Phối ngẫu</th>
+                <th style="min-width: 180px;">Vợ/Chồng</th>
                 <th style="min-width: 130px;">Mộ phần</th>
                 <th style="min-width: 220px;">Công trạng / Ghi chú (Theo văn bản)</th>
               </tr>
@@ -1775,7 +1775,7 @@
             <div class="tree-search-box" id="vtreeSearchBox">
               <button type="button" class="btn-search-toggle" id="vtreeSearchToggleBtn" onclick="toggleTreeSearchBox('vtreeSearchBox', 'vtreeSearchInput', 'vtreeSearchToggleBtn')" title="Ẩn/hiện ô tìm kiếm">🔍 Ẩn tìm</button>
               <div class="tree-search-input-wrap">
-                <input type="text" id="vtreeSearchInput" placeholder="🔍 Tìm tên con cháu trên cây..." class="search-input"
+                <input type="text" id="vtreeSearchInput" placeholder="🔍 Tìm tên con cháu, vợ/chồng, bên ngoại..." class="search-input"
                   style="padding: 9px 14px; font-size: 0.9rem;" oninput="updateSearchClearBtn(this, 'vtreeSearchClear'); searchVerticalTree()">
                 <button type="button" class="tree-search-clear" id="vtreeSearchClear" onclick="clearTreeSearch('vtreeSearchInput', 'vtreeSearchClear', searchVerticalTree)" title="Xóa tìm kiếm">✕</button>
               </div>
@@ -1799,7 +1799,7 @@
               <div class="tree-search-box" id="treeSearchBox">
                 <button type="button" class="btn-search-toggle" id="treeSearchToggleBtn" onclick="toggleTreeSearchBox('treeSearchBox', 'treeSearchInput', 'treeSearchToggleBtn')" title="Ẩn/hiện ô tìm kiếm">🔍 Ẩn tìm</button>
                 <div class="tree-search-input-wrap">
-                  <input type="text" id="treeSearchInput" placeholder="Tìm tên trên cây đồ họa..." class="search-input"
+                  <input type="text" id="treeSearchInput" placeholder="Tìm tên, vợ/chồng, bên ngoại trên cây đồ họa..." class="search-input"
                     style="min-width: 170px; padding: 7px 12px;" oninput="updateSearchClearBtn(this, 'treeSearchClear'); searchInTree()">
                   <button type="button" class="tree-search-clear" id="treeSearchClear" onclick="clearTreeSearch('treeSearchInput', 'treeSearchClear', searchInTree)" title="Xóa tìm kiếm">✕</button>
                 </div>
@@ -2227,7 +2227,7 @@
               <th>Họ và Tên / Vai trò</th>
               <th>Can · Đời</th>
               <th>Sinh / Mất / Giỗ</th>
-              <th>Cha / Phối ngẫu</th>
+              <th>Cha / Vợ/Chồng</th>
               <th style="text-align:right;">Hồ sơ</th>
             </tr>
           </thead>
@@ -2240,12 +2240,12 @@
     </div>
   </div>
 
-  <!-- MODAL XEM NHÁNH PHÍA NGƯỜI PHỐI NGẪU -->
+  <!-- MODAL XEM NHÁNH PHÍA VỢ/CHỒNG -->
   <div id="spouseBranchViewModal" class="modal" style="z-index: 1250;" onclick="closeSpouseBranchViewModal(event)">
     <div class="modal-content modal-content-wide" onclick="event.stopPropagation()">
       <button class="modal-close" onclick="closeSpouseBranchViewModal()" title="Đóng">&times;</button>
       <div style="border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 14px;">
-        <h3 id="sbViewTitle" style="color: #0f766e; margin: 0; font-size: 1.15rem;">🌿 Nhánh Phía Người Phối Ngẫu</h3>
+        <h3 id="sbViewTitle" style="color: #0f766e; margin: 0; font-size: 1.15rem;">🌿 Nhánh Phía Vợ/Chồng</h3>
         <div id="sbViewSubtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;"></div>
       </div>
       <div id="sbViewBody" style="max-height: 65vh; overflow-y: auto;"></div>
@@ -6599,7 +6599,7 @@
         : "";
       const linksHtml = allLinks.map(lk => {
         const lp = people.find(p => p.stt === lk.stt_lien_ket);
-        const rel = lk.quan_he || sb.quan_he || "Nhánh Phối Ngẫu";
+        const rel = lk.quan_he || sb.quan_he || "Nhánh Vợ/Chồng";
         const pn = lk.ten_phoi_ngau || sb.ten_phoi_ngau || "";
         return `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 10px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px;">
           <div style="font-size:0.88rem; color:#14532d;">
@@ -6616,12 +6616,12 @@
         <div style="border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px;">
           <h2 style="color: #0f766e; margin: 0;">🌿 ${escapeHtml(sb.ho_ten)}${orderBadge}</h2>
           <div style="color: var(--text-muted); font-size: 0.9rem; margin-top: 4px;">
-            ${escapeHtml(primaryLink.quan_he || sb.quan_he || "Nhánh Phối Ngẫu")} ${linked ? `· Gắn với #${linked.stt} ${escapeHtml(linked.ten)}` : ""}${allLinks.length >= 2 ? ` (và ${allLinks.length - 1} nhánh khác)` : ""}
+            ${escapeHtml(primaryLink.quan_he || sb.quan_he || "Nhánh Vợ/Chồng")} ${linked ? `· Gắn với #${linked.stt} ${escapeHtml(linked.ten)}` : ""}${allLinks.length >= 2 ? ` (và ${allLinks.length - 1} nhánh khác)` : ""}
           </div>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; font-size:0.92rem;">
           <div><strong>Giới tính:</strong> ${escapeHtml(sb.gioi_tinh || "—")}</div>
-          <div><strong>Phối ngẫu cầu nối:</strong> ${escapeHtml(primaryLink.ten_phoi_ngau || sb.ten_phoi_ngau || "—")}</div>
+          <div><strong>Vợ/chồng cầu nối:</strong> ${escapeHtml(primaryLink.ten_phoi_ngau || sb.ten_phoi_ngau || "—")}</div>
           ${bioParents.length ? `<div style="grid-column:1/-1; color:#0f766e;">👨‍👩‍👧 ${bioParents.join(" &nbsp;•&nbsp; ")}</div>` : ""}
           <div><strong>Năm sinh:</strong> ${escapeHtml(sb.nam_sinh || "Chưa rõ")}</div>
           <div><strong>Năm mất / Thọ:</strong> ${escapeHtml(sb.nam_mat || "Còn sống hoặc chưa rõ")}</div>
@@ -6703,7 +6703,7 @@
                     </div>
                 </div>
                 <div style="margin-bottom: 14px; font-size: 0.92rem;">
-                    <strong>Phối ngẫu:</strong>
+                    <strong>Vợ/Chồng:</strong>
                     <div style="background: #f7fafc; padding: 8px 12px; border-radius: 6px; margin-top: 4px; border: 1px solid var(--border);">
                         ${escapeHtml(p.phoi_ngau || "Không ghi chép / Chưa lập gia thất")}
                     </div>
@@ -6758,11 +6758,11 @@
       const bodyEl = document.getElementById("sbViewBody");
       if (!titleEl || !subEl || !bodyEl) return;
 
-      titleEl.textContent = `🌿 Nhánh Phía Người Phối Ngẫu — ${p ? p.ten : "#" + stt}`;
-      subEl.textContent = p && p.phoi_ngau ? `Phối ngẫu: ${p.phoi_ngau}` : `Có ${list.length} thành viên liên kết`;
+      titleEl.textContent = `🌿 Nhánh Phía Vợ/Chồng — ${p ? p.ten : "#" + stt}`;
+      subEl.textContent = p && p.phoi_ngau ? `Vợ/chồng: ${p.phoi_ngau}` : `Có ${list.length} thành viên liên kết`;
 
       if (!list.length) {
-        bodyEl.innerHTML = `<p style="color:var(--text-muted);">Chưa có dữ liệu nhánh phía người phối ngẫu.</p>`;
+        bodyEl.innerHTML = `<p style="color:var(--text-muted);">Chưa có dữ liệu nhánh phía vợ/chồng.</p>`;
       } else {
         const groups = new Map();
         list.forEach(item => {
@@ -6958,7 +6958,7 @@
           html += `
             <div style="margin-bottom:18px; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; background:#fff;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;" onclick="toggleSbViewGroup(${curGroupIdx})">
-                <h4 style="color:var(--primary); margin:0; font-size:0.98rem;">🌿 Phối ngẫu cầu nối: ${escapeHtml(gName)} (${items.length} người)</h4>
+                <h4 style="color:var(--primary); margin:0; font-size:0.98rem;">🌿 Vợ/chồng cầu nối: ${escapeHtml(gName)} (${items.length} người)</h4>
                 <button type="button" id="sbview-gtoggle-${curGroupIdx}" class="sbv-group-toggle" style="background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:2px 9px; border-radius:6px; font-size:0.78rem; font-weight:700; cursor:pointer;">– Ẩn nhóm</button>
               </div>
               <div id="sbview-group-${curGroupIdx}" class="sbv-group-wrap" style="margin-top:8px;">
@@ -7284,29 +7284,77 @@
       vp.scrollTop = 0;
     }
 
+    function _normTreeSearch(t) {
+      return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+    }
+
+    function _buildSpouseBranchSearchMap() {
+      const map = new Map();
+      const sbs = (typeof spouseBranches !== "undefined" && Array.isArray(spouseBranches)) ? spouseBranches : [];
+      sbs.forEach(sb => {
+        const text = _normTreeSearch([sb.ho_ten, sb.ten_phoi_ngau, sb.quan_he, sb.dia_chi, sb.ghi_chu].filter(Boolean).join(" "));
+        if (!text) return;
+        const links = (typeof _getSbLinks === "function")
+          ? _getSbLinks(sb)
+          : (sb.stt_lien_ket ? [{ stt_lien_ket: sb.stt_lien_ket, ten_phoi_ngau: sb.ten_phoi_ngau, quan_he: sb.quan_he }] : []);
+        links.forEach(lk => {
+          const stt = Number((lk && lk.stt_lien_ket) || 0);
+          if (!stt) return;
+          const linkText = _normTreeSearch([lk.ten_phoi_ngau, lk.quan_he].filter(Boolean).join(" "));
+          const combined = linkText ? `${text} ${linkText}` : text;
+          map.set(stt, map.has(stt) ? `${map.get(stt)} ${combined}` : combined);
+        });
+      });
+      return map;
+    }
+
+    function _matchesTreePerson(p, qNorm, sbMap) {
+      if (!p || !qNorm) return false;
+      const base = _normTreeSearch([p.ten, p.huy, p.phoi_ngau].filter(Boolean).join(" "));
+      if (base.includes(qNorm)) return true;
+      const sbText = sbMap && p.stt ? sbMap.get(Number(p.stt)) : "";
+      return Boolean(sbText && sbText.includes(qNorm));
+    }
+
+    function _switchCanIfNeededForMatches(matchedPeople, idPrefix, renderFn) {
+      if (!Array.isArray(matchedPeople) || matchedPeople.length === 0) return;
+      const hasVisibleNode = matchedPeople.some(p => Boolean(document.getElementById(`${idPrefix}${p.ma}`)));
+      if (hasVisibleNode) return;
+      const firstCan = matchedPeople[0] && matchedPeople[0].can;
+      const targetCan = ["Can 1", "Can 2", "Can 3", "Can 4"].includes(firstCan) ? firstCan : "ALL";
+      if (typeof currentSelectedCan !== "undefined" && currentSelectedCan === targetCan) return;
+      currentSelectedCan = targetCan;
+      document.querySelectorAll(".pill-bar .pill-btn").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-can") === targetCan);
+      });
+      if (typeof renderFn === "function") renderFn(targetCan);
+    }
+
     function searchInTree() {
-      const q = document.getElementById("treeSearchInput").value.toLowerCase().trim();
+      const q = _normTreeSearch(document.getElementById("treeSearchInput").value);
       document.querySelectorAll(".member-card").forEach(c => c.classList.remove("highlight"));
 
       if (!q) return;
 
-      let firstMatch = null;
-      people.forEach(p => {
-        if (p.ten.toLowerCase().includes(q) || (p.huy && p.huy.toLowerCase().includes(q))) {
-          const el = document.getElementById(`node-${p.ma}`);
-          if (el) {
-            // Mở rộng tất cả các nhánh cha phía trên
-            let parentLi = el.closest("li");
-            while (parentLi) {
-              parentLi.classList.remove("node-collapsed");
-              const btn = parentLi.querySelector(":scope > .member-card .mc-toggle");
-              if (btn) btn.textContent = "–";
-              parentLi = parentLi.parentElement.closest("li");
-            }
+      const sbMap = _buildSpouseBranchSearchMap();
+      const matched = people.filter(p => _matchesTreePerson(p, q, sbMap));
+      _switchCanIfNeededForMatches(matched, "node-", renderFamilyTree);
 
-            el.classList.add("highlight");
-            if (!firstMatch) firstMatch = el;
+      let firstMatch = null;
+      matched.forEach(p => {
+        const el = document.getElementById(`node-${p.ma}`);
+        if (el) {
+          // Mở rộng tất cả các nhánh cha phía trên
+          let parentLi = el.closest("li");
+          while (parentLi) {
+            parentLi.classList.remove("node-collapsed");
+            const btn = parentLi.querySelector(":scope > .member-card .mc-toggle");
+            if (btn) btn.textContent = "–";
+            parentLi = parentLi.parentElement.closest("li");
           }
+
+          el.classList.add("highlight");
+          if (!firstMatch) firstMatch = el;
         }
       });
 
@@ -7565,34 +7613,39 @@
     }
 
     function searchVerticalTree() {
-      const q = document.getElementById("vtreeSearchInput").value.toLowerCase().trim();
-      document.querySelectorAll(".vtree-node").forEach(n => n.style.background = "");
+      const q = _normTreeSearch(document.getElementById("vtreeSearchInput").value);
+      document.querySelectorAll(".vtree-node").forEach(n => {
+        n.style.background = "";
+        n.style.borderColor = "";
+      });
 
       if (!q) return;
 
-      let firstMatch = null;
-      people.forEach(p => {
-        if (p.ten.toLowerCase().includes(q) || (p.huy && p.huy.toLowerCase().includes(q))) {
-          const item = document.getElementById(`vnode-${p.ma}`);
-          if (item) {
-            // Mở các nhánh cha
-            let parent = item.parentElement.closest(".vtree-item");
-            while (parent) {
-              parent.classList.remove("collapsed");
-              const pBtn = parent.querySelector(":scope > .vtree-node .vtree-btn-toggle");
-              if (pBtn) {
-                const cText = pBtn.textContent.replace("+", "").replace("–", "").replace("-", "");
-                pBtn.innerHTML = `–<span style="font-size:0.75rem; opacity:0.85; margin-left:4px;">${cText}</span>`;
-              }
-              parent = parent.parentElement.closest(".vtree-item");
-            }
+      const sbMap = _buildSpouseBranchSearchMap();
+      const matched = people.filter(p => _matchesTreePerson(p, q, sbMap));
+      _switchCanIfNeededForMatches(matched, "vnode-", renderVerticalTree);
 
-            const nodeDiv = item.querySelector(".vtree-node");
-            if (nodeDiv) {
-              nodeDiv.style.background = "#fff7ed";
-              nodeDiv.style.borderColor = "#f97316";
-              if (!firstMatch) firstMatch = nodeDiv;
+      let firstMatch = null;
+      matched.forEach(p => {
+        const item = document.getElementById(`vnode-${p.ma}`);
+        if (item) {
+          // Mở các nhánh cha
+          let parent = item.parentElement.closest(".vtree-item");
+          while (parent) {
+            parent.classList.remove("collapsed");
+            const pBtn = parent.querySelector(":scope > .vtree-node .vtree-btn-toggle");
+            if (pBtn) {
+              const cText = pBtn.textContent.replace("+", "").replace("–", "").replace("-", "");
+              pBtn.innerHTML = `–<span style="font-size:0.75rem; opacity:0.85; margin-left:4px;">${cText}</span>`;
             }
+            parent = parent.parentElement.closest(".vtree-item");
+          }
+
+          const nodeDiv = item.querySelector(".vtree-node");
+          if (nodeDiv) {
+            nodeDiv.style.background = "#fff7ed";
+            nodeDiv.style.borderColor = "#f97316";
+            if (!firstMatch) firstMatch = nodeDiv;
           }
         }
       });
@@ -8051,7 +8104,7 @@
 
       const isAllScope = canFilter === "ALL" && branchFilter === "ALL" && doiFilter === "ALL" && statusFilter === "ALL";
       setTxt("statDeathDaysCount", isAllScope ? deathDays.length : totalGioWithSpouse);
-      setTxt("statDeathDaysSub", isAllScope ? "Tổng hợp cả Bảng Kỵ Giỗ & Phối ngẫu" : `${filteredGio} con cháu + ${spGio} vợ/chồng trong phạm vi lọc`);
+      setTxt("statDeathDaysSub", isAllScope ? "Tổng hợp cả Bảng Kỵ Giỗ & Vợ/Chồng" : `${filteredGio} con cháu + ${spGio} vợ/chồng trong phạm vi lọc`);
 
       setTxt("statGenCount", maxDoi > 0 ? `Đời ${maxDoi}` : (total ? "Khởi phát" : "0"));
       setTxt("statGenSub", doiNums.length ? (minDoi === 0 ? `Từ Khởi phát đến Đời ${maxDoi}` : `Từ Đời ${minDoi} đến Đời ${maxDoi}`) : "—");
@@ -8463,7 +8516,7 @@
           can: p.can || "Tiền đại",
           doi: p.doi || "",
           info: infoParts.join(" · ") || p.ghi_chu || "Còn sống / chưa rõ năm",
-          ref: lp.ten ? `Gắn với #${p.stt} ${lp.ten}` : "Nhánh Phối Ngẫu",
+          ref: lp.ten ? `Gắn với #${p.stt} ${lp.ten}` : "Nhánh Vợ/Chồng",
           openStt: p.stt
         };
       }
@@ -8510,7 +8563,7 @@
             stt: p.stt,
             ma: p.ma || "",
             ten: sb.ho_ten,
-            roleTag: `Phối ngẫu của ${p.ten}`,
+            roleTag: `Vợ/chồng của ${p.ten}`,
             can: p.can || "Tiền đại",
             doi: p.doi || "",
             info: infoParts.join(" · ") || sb.ghi_chu || "—",
@@ -8531,7 +8584,7 @@
             stt: p.stt,
             ma: p.ma || "",
             ten: spName,
-            roleTag: `Phối ngẫu của ${p.ten}`,
+            roleTag: `Vợ/chồng của ${p.ten}`,
             can: p.can || "Tiền đại",
             doi: p.doi || "",
             info: seg,
@@ -8836,11 +8889,11 @@
           }).join(" | ");
           const firstLk = links[0] || {};
           const linked = byStt.get(firstLk.stt_lien_ket);
-          const val = `${sb.ho_ten} — [PN#${sb.id}] (${linkDesc || sb.quan_he || "Nhánh phối ngẫu"})`;
+          const val = `${sb.ho_ten} — [PN#${sb.id}] (${linkDesc || sb.quan_he || "Nhánh vợ/chồng"})`;
           _kinOptionsList.push({
             value: val,
             title: sb.ho_ten,
-            sub: `🌿 ${linkDesc || (sb.quan_he || "Nhánh phối ngẫu")}`,
+            sub: `🌿 ${linkDesc || (sb.quan_he || "Nhánh vợ/chồng")}`,
             norm: _kinNorm(`${sb.ho_ten} ${linkDesc} ${sb.ten_phoi_ngau || ""} ${linked ? linked.ten : ""}`)
           });
         });
@@ -9006,7 +9059,7 @@
       const selA = parseKinInputPerson(document.getElementById("kinInputA")?.value);
       const selB = parseKinInputPerson(document.getElementById("kinInputB")?.value);
       if (!selA || !selB) {
-        box.innerHTML = `<div style="padding:12px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#991b1b;">Vui lòng chọn hợp lệ cả Người A và Người B từ danh sách gợi ý (có thể gõ tên nhân đinh hoặc người bên nhánh phối ngẫu).</div>`;
+        box.innerHTML = `<div style="padding:12px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#991b1b;">Vui lòng chọn hợp lệ cả Người A và Người B từ danh sách gợi ý (có thể gõ tên nhân đinh hoặc người bên nhánh vợ/chồng).</div>`;
         return;
       }
 
@@ -9023,12 +9076,12 @@
         if (sel.type === "sb") {
           const links = _getSbLinks(sel.sb);
           const lk = links.find(l => sel.linked && l.stt_lien_ket === sel.linked.stt) || links[0] || {};
-          const rel = lk.quan_he || sel.sb.quan_he || "Thành viên nhánh phối ngẫu";
+          const rel = lk.quan_he || sel.sb.quan_he || "Thành viên nhánh vợ/chồng";
           const via = lk.ten_phoi_ngau || sel.sb.ten_phoi_ngau ? ` (nhánh ${lk.ten_phoi_ngau || sel.sb.ten_phoi_ngau})` : "";
           return `<strong>${escapeHtml(sel.label)}</strong> là <em>${escapeHtml(rel)}${escapeHtml(via)}</em> của <strong>#${sel.linked ? sel.linked.stt : sel.sb.stt_lien_ket} ${escapeHtml(sel.linked ? sel.linked.ten : "")}</strong>`;
         }
         if (sel.type === "spouse") {
-          return `<strong>${escapeHtml(sel.label)}</strong> là <em>Phối ngẫu (Vợ/Chồng)</em> của <strong>#${sel.linked.stt} ${escapeHtml(sel.linked.ten)}</strong>`;
+          return `<strong>${escapeHtml(sel.label)}</strong> là <em>Vợ/Chồng</em> của <strong>#${sel.linked.stt} ${escapeHtml(sel.linked.ten)}</strong>`;
         }
         return "";
       };
@@ -9066,7 +9119,7 @@
         for (let i = 0; i < cA.length; i++) {
           if (pB.has(cA[i].id)) { lca = cA[i]; dA = i; dB = pB.get(cA[i].id); break; }
         }
-        const bridge = `<div style="font-size:0.86rem; color:#0f766e; margin-bottom:8px;">🌿 Cùng thuộc nhánh phối ngẫu gắn với <strong>#${selA.linked ? selA.linked.stt : selA.sb.stt_lien_ket} ${escapeHtml(selA.linked ? selA.linked.ten : "")}</strong></div>`;
+        const bridge = `<div style="font-size:0.86rem; color:#0f766e; margin-bottom:8px;">🌿 Cùng thuộc nhánh vợ/chồng gắn với <strong>#${selA.linked ? selA.linked.stt : selA.sb.stt_lien_ket} ${escapeHtml(selA.linked ? selA.linked.ten : "")}</strong></div>`;
         if (!lca) {
           box.innerHTML = `<div class="kinship-path">${bridge}<div>${describeSide(selA)}<br>${describeSide(selB)}</div></div>`;
           return;
@@ -9076,7 +9129,7 @@
         box.innerHTML = `
           <div class="kinship-path">
             ${bridge}
-            <div style="font-size:0.86rem; margin-bottom:6px;"><strong>Tổ chung bên ngoại:</strong> ${escapeHtml(lca.ho_ten)} (${escapeHtml(lca.quan_he || "Nhánh phối ngẫu")})</div>
+            <div style="font-size:0.86rem; margin-bottom:6px;"><strong>Tổ chung bên ngoại:</strong> ${escapeHtml(lca.ho_ten)} (${escapeHtml(lca.quan_he || "Nhánh vợ/chồng")})</div>
             <div style="font-size:0.84rem; margin-bottom:6px; line-height:1.8;"><strong>Nhánh A:</strong> ${pathA}</div>
             <div style="font-size:0.84rem; line-height:1.8;"><strong>Nhánh B:</strong> ${pathB}</div>
           </div>
@@ -9087,13 +9140,13 @@
       const pA = selA.linked;
       const pB = selB.linked;
       if (!pA || !pB) {
-        box.innerHTML = `<div style="padding:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px;">Không tìm thấy nhân đinh họ Bạch liên kết với nhánh phối ngẫu đã chọn.</div>`;
+        box.innerHTML = `<div style="padding:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px;">Không tìm thấy nhân đinh họ Bạch liên kết với nhánh vợ/chồng đã chọn.</div>`;
         return;
       }
 
       const bridgeNotes = [describeSide(selA), describeSide(selB)].filter(Boolean);
       const bridgeHtml = bridgeNotes.length
-        ? `<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.86rem; color:#166534; line-height:1.6;">🌿 <strong>Cầu nối phía phối ngẫu:</strong><br>${bridgeNotes.join("<br>")}</div>`
+        ? `<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:0.86rem; color:#166534; line-height:1.6;">🌿 <strong>Cầu nối phía vợ/chồng:</strong><br>${bridgeNotes.join("<br>")}</div>`
         : "";
 
       if (pA.stt === pB.stt) {
@@ -9143,7 +9196,7 @@
           .join(" → ");
 
         if (sel.type === "spouse") {
-          return `${baseTags} ↔ <span class="tag" style="background:#dcfce7; color:#166534; border:1px solid #86efac;">💍 ${escapeHtml(sel.label)} (Phối ngẫu)</span>`;
+          return `${baseTags} ↔ <span class="tag" style="background:#dcfce7; color:#166534; border:1px solid #86efac;">💍 ${escapeHtml(sel.label)} (Vợ/chồng)</span>`;
         }
         if (sel.type === "sb") {
           const sameBranch = (typeof spouseBranches !== "undefined" ? spouseBranches : []).filter(x => x.stt_lien_ket === sel.sb.stt_lien_ket);

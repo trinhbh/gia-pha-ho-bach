@@ -457,7 +457,7 @@ for sec_title, can_keys in sections_def:
                 meta_str += f" [{p['nam_sinh'] or '?'} - {p['nam_mat'] or '?'}]"
             if p["ngay_gio"]: meta_str += f" - Giỗ: {p['ngay_gio']}"
             if p["cha"]: meta_str += f" - Con ông: {p['cha']}"
-            if p["phoi_ngau"]: meta_str += f" - Phối ngẫu: {p['phoi_ngau']}"
+            if p["phoi_ngau"]: meta_str += f" - Vợ/chồng: {p['phoi_ngau']}"
             if p["mo_phan"]: meta_str += f" - Mộ: {p['mo_phan']}"
             
             run_meta = bio_p.add_run(meta_str + "\n")
@@ -534,7 +534,7 @@ for sec_title, can_keys in sections_def:
             if p["cha"]:
                 md_lines.append(f"  - Thân phụ (Cha): {p['cha']}" + (f" | Thân mẫu (Mẹ): {p['me']}" if p["me"] else ""))
             if p["phoi_ngau"]:
-                md_lines.append(f"  - Phối ngẫu: {p['phoi_ngau']}")
+                md_lines.append(f"  - Vợ/chồng: {p['phoi_ngau']}")
             if p["mo_phan"]:
                 md_lines.append(f"  - Mộ phần: {p['mo_phan']}")
             if p["ghi_chu"]:

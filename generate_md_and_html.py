@@ -174,7 +174,7 @@ Vào những năm 1990, ông **Bạch Hưng Thủng** đã có công đầu tìm
 - **Năm mất:** Nhâm Tuất (1802), hưởng thọ 73 tuổi.
 - **Ngày giỗ:** Ngày 14 tháng 4 Âm lịch.
 - **Nơi an táng:** Mộ táng tại xứ Cồn Xanh.
-- **Phối ngẫu (Các cụ bà):**
+- **Vợ/chồng (Các cụ bà):**
   1. **Bà thứ nhất:** Cụ bà **Bùi Thị Hàng Nhất**, ngày giỗ mồng 7 tháng 8 Âm lịch, mộ an táng tại xứ Cồn Xanh.
   2. **Bà thứ hai:** Cụ bà **Bùi Thị Hàng Hai**, ngày giỗ 28 tháng Giêng Âm lịch, mộ an táng tại xứ Khe Dài.
   3. **Bà thứ ba:** Cụ bà **Nguyễn Thị Hàng Hai**, ngày giỗ 11 tháng 8 Âm lịch, mộ an táng tại xứ Khe Dài.
@@ -230,7 +230,7 @@ graph TD
 - **Mất năm:** Tân Dậu (1801), hưởng thọ 30 tuổi.
 - **Ngày giỗ:** Ngày 28 tháng 9 Âm lịch.
 - **Nơi an táng:** Mộ đặt tại xứ Tuần Tượng.
-- **Phối ngẫu:** Cụ bà **Phạm Thị Hàng Nhất**, hưởng thọ 76 tuổi. Ngày giỗ mồng 8 tháng 10 Âm lịch. Mộ táng tại xứ Cồn Xanh.
+- **Vợ/chồng:** Cụ bà **Phạm Thị Hàng Nhất**, hưởng thọ 76 tuổi. Ngày giỗ mồng 8 tháng 10 Âm lịch. Mộ táng tại xứ Cồn Xanh.
 - **Hậu duệ:** Cụ sinh hạ được 2 người con trai:
   1. **Bạch Hưng Khâm** (con trai trưởng).
   2. **Bạch Hưng Lưu** (con trai thứ 2).
@@ -252,7 +252,7 @@ graph TD
 - **Mất năm:** Quý Dậu (1873), hưởng thọ 76 tuổi.
 - **Ngày giỗ:** Ngày 29 tháng 2 Âm lịch (năm thiếu cúng ngày 28/2).
 - **Nơi an táng:** Mộ táng tại xứ Thượng Phù.
-- **Phối ngẫu:** Cụ bà **Phạm Thị Biềng**. Ngày giỗ mồng 10 tháng Giêng Âm lịch. Mộ táng tại xứ Thượng Phù.
+- **Vợ/chồng:** Cụ bà **Phạm Thị Biềng**. Ngày giỗ mồng 10 tháng Giêng Âm lịch. Mộ táng tại xứ Thượng Phù.
 - **Hậu duệ:** Cụ ông và cụ bà sinh được 4 người con trai (chia làm 4 Can) và 4 người con gái:
   - **4 người con trai (phân lập thành 4 Can):**
     1. **Bạch Hưng Cư** -> Lập nên **Can 1**.
@@ -514,7 +514,7 @@ graph TD
 
 - **Họ và tên:** **BẠCH HƯNG KẾ (húy Cơ)**.
 - **Năm sinh:** Giáp Dần (1854). Là con trai thứ 4 của Cụ Bạch Hưng Lưu.
-- **Phối ngẫu:** Cụ bà **Ngô Thị Tam (húy Chư)**.
+- **Vợ/chồng:** Cụ bà **Ngô Thị Tam (húy Chư)**.
 - **Hậu duệ:**
   - Con trai: **Bạch Hưng Thế** (mất sớm năm 13 tuổi).
   - Con gái: **Bạch Thị Mây**, **Bạch Thị Út**.
@@ -1095,7 +1095,7 @@ html_template = f"""<!DOCTYPE html>
                                 <th style="min-width: 120px;">Năm sinh / mất</th>
                                 <th style="min-width: 110px;">Ngày giỗ ÂL</th>
                                 <th style="min-width: 180px;">Cha / Mẹ</th>
-                                <th style="min-width: 180px;">Phối ngẫu</th>
+                                <th style="min-width: 180px;">Vợ/Chồng</th>
                                 <th style="min-width: 130px;">Mộ phần</th>
                                 <th style="min-width: 220px;">Công trạng / Ghi chú (Theo văn bản)</th>
                             </tr>
@@ -1478,7 +1478,7 @@ html_template = f"""<!DOCTYPE html>
                     <div><strong>Thân mẫu (Mẹ):</strong> ${{p.me || "—"}}</div>
                 </div>
                 <div style="margin-bottom: 14px; font-size: 0.92rem;">
-                    <strong>Phối ngẫu:</strong>
+                    <strong>Vợ/Chồng:</strong>
                     <div style="background: #f7fafc; padding: 8px 12px; border-radius: 6px; margin-top: 4px; border: 1px solid var(--border);">
                         ${{p.phoi_ngau || "Không ghi chép / Chưa lập gia thất"}}
                     </div>

@@ -383,11 +383,11 @@ def _build_deaths_from_rows(indexed_gio_rows, records, spouse_branches=None):
             rel_names = [by_stt[lk.get("stt_lien_ket")]["ho_ten"] for lk in direct_links if by_stt.get(lk.get("stt_lien_ket"))]
             if is_female_person:
                 title = f"Cụ ông {name}" if is_elder else f"Ông {name}"
-                rel_note = f"Chồng bà {', '.join(rel_names)}" if rel_names else "Phối ngẫu"
+                rel_note = f"Chồng bà {', '.join(rel_names)}" if rel_names else "Vợ/chồng"
             else:
                 title = f"Cụ bà {name}" if is_elder else f"Bà {name}"
-                rel_note = f"Vợ ông {', '.join(rel_names)}" if rel_names else "Phối ngẫu"
-            can_doi = f"{r['can']} - {r['doi']}".strip(" -") if r else "Nhánh Phối Ngẫu"
+                rel_note = f"Vợ ông {', '.join(rel_names)}" if rel_names else "Vợ/chồng"
+            can_doi = f"{r['can']} - {r['doi']}".strip(" -") if r else "Nhánh Vợ/Chồng"
             date_display = f"{d_str} {MONTH_VIETNAMESE.get(m_num, f'tháng {m_num}')}"
             short_sb_note = _summarize_death_note(sb.get("ghi_chu") or "", max_len=100)
             note_parts = [x for x in [
@@ -2002,7 +2002,7 @@ def check_data_health(excel_path=EXCEL_PATH) -> dict:
             issues.append({"muc_do": "warning", "stt": sb.get("stt_lien_ket", 0), "ho_ten": sb.get("ho_ten", ""), "loai": "Vợ/chồng bên ngoại lỗi", "chi_tiet": f"PN#{sb['id']} có ID_VO_CHONG_NGOAI={vc_ng} không hợp lệ."})
         for lk in sb.get("links") or []:
             if lk.get("stt_lien_ket") and lk["stt_lien_ket"] not in by_stt:
-                issues.append({"muc_do": "warning", "stt": lk["stt_lien_ket"], "ho_ten": sb.get("ho_ten", ""), "loai": "Liên kết phối ngẫu lỗi", "chi_tiet": f"PN#{sb['id']} trỏ tới STT #{lk['stt_lien_ket']} không tồn tại."})
+                issues.append({"muc_do": "warning", "stt": lk["stt_lien_ket"], "ho_ten": sb.get("ho_ten", ""), "loai": "Liên kết vợ/chồng lỗi", "chi_tiet": f"PN#{sb['id']} trỏ tới STT #{lk['stt_lien_ket']} không tồn tại."})
 
     return {
         "total_people": len(people),
@@ -2517,7 +2517,7 @@ def update_spouse_branch_member(member_id: int, data: dict, update_link_only: bo
     items, links, _ = _read_spouse_raw_tables(excel_path=excel_path)
     current_item = next((x for x in items if x["id"] == member_id), None)
     if not current_item:
-        raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+        raise ValueError(f"Không tìm thấy thành viên nhánh vợ/chồng ID={member_id}.")
 
     scope_stt = int(data.get("stt_lien_ket") or current_item["stt_lien_ket"] or 0)
     old_link = next((lk for lk in links if lk["id_ngoai"] == member_id and lk["stt_lien_ket"] == scope_stt), None)
@@ -2683,7 +2683,7 @@ def delete_spouse_branch_member(member_id: int, stt_lien_ket: int | None = None,
     all_items = load_spouse_branches(excel_path=excel_path)
     target = next((x for x in all_items if x["id"] == member_id), None)
     if not target:
-        raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+        raise ValueError(f"Không tìm thấy thành viên nhánh vợ/chồng ID={member_id}.")
 
     links = target.get("links") or []
     target_stt = int(stt_lien_ket) if stt_lien_ket is not None else None
@@ -2707,7 +2707,7 @@ def delete_spouse_branch_member(member_id: int, stt_lien_ket: int | None = None,
         return {"action": "unlinked", "remaining_links": len(remaining)}
 
     if any(x["id_cha_ngoai"] == member_id for x in all_items):
-        raise ValueError("Không thể xóa vì vẫn còn con/cháu bên nhánh phối ngẫu phụ thuộc người này.")
+        raise ValueError("Không thể xóa vì vẫn còn con/cháu bên nhánh vợ/chồng phụ thuộc người này.")
 
     affected_direct_stts = [
         lk["stt_lien_ket"] for lk in links if _is_direct_spouse_relation(lk.get("quan_he", ""))
@@ -2745,7 +2745,7 @@ def delete_spouse_branch_member(member_id: int, stt_lien_ket: int | None = None,
         wb.close()
 
     if not deleted_main:
-        raise ValueError(f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+        raise ValueError(f"Không tìm thấy thành viên nhánh vợ/chồng ID={member_id}.")
     for it in all_items:
         if it["id"] != member_id and int(it.get("id_vo_chong_ngoai") or 0) == member_id:
             _set_member_internal_spouse(it["id"], 0, excel_path=excel_path)

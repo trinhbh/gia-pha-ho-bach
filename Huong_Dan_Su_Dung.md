@@ -41,7 +41,7 @@ Bạn không cần biết lập trình, chỉ cần thực hiện 2 bước đơ
    - **Ngày giỗ ÂL:** Ghi ngày giỗ âm lịch (nếu có) để hệ thống tự đưa vào Lịch Kỵ Giỗ.
    - **Cha:** Ghi họ tên người cha thuộc dòng họ (ví dụ: `Bạch Hưng Cường`, `Bạch Hưng Thái`, `Bạch Hưng Văn`...).
    - **Mẹ:** Ghi họ tên mẹ (nếu có).
-   - **Phối ngẫu:** Ghi tên vợ/chồng, năm sinh, quê quán.
+   - **Vợ/chồng:** Ghi tên vợ/chồng, năm sinh, quê quán.
    - **Mộ phần:** Nơi an táng (nếu có).
    - **Công trạng / Ghi chú:** Trình độ học vấn, chức vụ, nghề nghiệp, nơi cư trú, thành tích...
    - **ID_CHA (Cột 16):** **(RẤT QUAN TRỌNG)** Nhập số thứ tự (STT) của người Cha. Đây là mã số liên kết giúp hệ thống gắn kết cây phả hệ chính xác 100%, không bao giờ bị nhầm lẫn giữa các vị trùng tên trong dòng họ.
@@ -60,7 +60,7 @@ Bạn không cần biết lập trình, chỉ cần thực hiện 2 bước đơ
 - **Tính năng nổi bật:**
   1. **🔍 Tra cứu nhân đinh:** Gõ bất kỳ từ khóa nào (tên, năm sinh, tên húy, quê quán, tên cha mẹ, chức vụ...) vào ô tìm kiếm để tìm tức thì.
   2. **Bộ lọc Can & Đời:** Xem riêng từng nhánh Can (Can 1, 2, 3, 4) hoặc từng thế hệ (từ Khởi phát đến Đời 8).
-  3. **Xem tiểu sử chi tiết (Hồ sơ cá nhân):** Nhấp chuột vào bất kỳ dòng nào trong bảng, cửa sổ chi tiết sẽ hiện lên đầy đủ thông tin cha mẹ, phối ngẫu, mộ phần và tiểu sử.
+  3. **Xem tiểu sử chi tiết (Hồ sơ cá nhân):** Nhấp chuột vào bất kỳ dòng nào trong bảng, cửa sổ chi tiết sẽ hiện lên đầy đủ thông tin cha mẹ, vợ/chồng, mộ phần và tiểu sử.
   4. **🌳 Sơ đồ phả hệ trực quan (Cây thế hệ):**
      - **Trên Điện thoại:** Tự động kích hoạt chế độ **📱 Cây Dọc** dạng danh mục phân cấp tối ưu, có nút `+` / `–` đóng mở từng đời gọn gàng, hỗ trợ tìm kiếm và cuộn mượt mà.
      - **Trên Máy tính:** Chế độ **🖥️ Sơ Đồ Đồ Họa** hiển thị dạng cây ngang truyền thống, cho phép cuộn chuột để phóng to/thu nhỏ, giữ chuột kéo thả (pan/zoom) và xem toàn màn hình.
@@ -112,7 +112,7 @@ Hệ thống đã được nâng cấp lên Web Python (FastAPI) chạy trực t
 3. **Thao tác nhanh & Các trường thông tin mới:**
    - **➕ Thêm Nhanh Con (trên bảng và trực tiếp trên cây):** Bấm nút **➕ Con** tại node Cha/Mẹ (trong phạm vi quyền của mình) để tự động gắn `ID_CHA`, kế thừa *Can*, tăng *Đời + 1*, điền đúng *Cha/Mẹ* theo giới tính và hỗ trợ **💾 Lưu & Thêm tiếp** liên tục.
    - **Sắp xếp anh chị em (`Thứ tự con`):** Nhập `1, 2, 3...` để sắp xếp đúng thứ tự anh chị em trên cây.
-   - **Nhiều Phối ngẫu & Node Nữ:** Ngăn cách nhiều vợ/chồng bằng dấu `;`. Hệ thống hiển thị đủ tên trên cây, tự động hiện nhãn `Chồng:` cho node Nữ, suy luận đúng *Thân phụ (Cha)* của con từ chồng của node Nữ, và cho phép chọn Bà 1 / Bà 2 khi thêm nhanh con.
+   - **Nhiều Vợ/chồng & Node Nữ:** Ngăn cách nhiều vợ/chồng bằng dấu `;`. Hệ thống hiển thị đủ tên trên cây, tự động hiện nhãn `Chồng:` cho node Nữ, suy luận đúng *Thân phụ (Cha)* của con từ chồng của node Nữ, và cho phép chọn Bà 1 / Bà 2 khi thêm nhanh con.
    - **Tách biệt Ngày mất & Ngày giỗ:** `Năm mất / Thọ`, `Ngày mất cụ thể (DL/ÂL)`, và `Ngày giỗ Âm lịch` được tách riêng biệt rõ ràng.
    - **Thông tin liên hệ & Hình ảnh:** Hỗ trợ `Số điện thoại`, `Link Facebook`, `Nơi ở hiện tại`, `Nghề nghiệp / Học vấn`, `Link ảnh chân dung (Photo URL)` và `Tọa độ mộ phần`.
    - **Chọn Thân phụ theo cây:** Ô chọn Cha/Mẹ sắp xếp theo cây phả hệ và hỗ trợ tìm kiếm tiếng Việt không dấu để tự động gắn đúng `ID_CHA` (được giới hạn đúng phạm vi nhánh khi tài khoản bị phân quyền).

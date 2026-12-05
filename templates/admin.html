@@ -506,7 +506,7 @@
                     <button id="btnAddDeath" class="btn btn-primary auth-only" style="display:none;" onclick="openDeathModal()">➕ Thêm Ngày Giỗ</button>
                 </div>
                 <div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:8px; padding:10px 14px; font-size:0.86rem; margin-bottom:14px;">
-                    🛡️ <strong>Bảo vệ dữ liệu thống nhất:</strong> Ngày giỗ của con cháu &amp; vợ/chồng được tự động tổng hợp từ <b>Hồ sơ Nhân đinh</b> và <b>🌿 Nhánh Phối Ngẫu</b>. Bảng dưới đây chỉ để đối chiếu dữ liệu gốc (chỉ <b>Admin toàn quyền</b> mới có quyền chỉnh sửa ngoại lệ).
+                    🛡️ <strong>Bảo vệ dữ liệu thống nhất:</strong> Ngày giỗ của con cháu &amp; vợ/chồng được tự động tổng hợp từ <b>Hồ sơ Nhân đinh</b> và <b>🌿 Nhánh Vợ/Chồng</b>. Bảng dưới đây chỉ để đối chiếu dữ liệu gốc (chỉ <b>Admin toàn quyền</b> mới có quyền chỉnh sửa ngoại lệ).
                 </div>
                 <div class="table-wrap">
                     <table>
@@ -557,7 +557,7 @@
                         <ul style="margin-top: 4px; padding-left: 18px;">
                             <li>Cây đồ họa kéo-zoom trên máy tính và cây dọc tối ưu đầy đủ họ tên trên điện thoại.</li>
                             <li><strong>Lịch Kỵ Giỗ 12 tháng Âm lịch:</strong> Có <strong>nhắc ngày giỗ Âm–Dương sắp tới</strong>; bấm vào từng ngày giỗ để <strong>mở cửa sổ xem chi tiết</strong> (ngày mất, tuổi thọ, mộ phần, ghi chú phụng tự — hỗ trợ cả tiền nhân cổ chỉ có trong <code>Bảng Kỵ Giỗ</code>).</li>
-                            <li><strong>Thống Kê Dòng Tộc toàn diện:</strong> Tính gộp đầy đủ cả <strong>Con cháu &amp; Vợ/Chồng trực tiếp</strong> từ nhánh phối ngẫu (Tổng quy mô, Nam/Nữ, Còn sống/Đã khuất, Thọ TB, lọc theo Can/Nhánh/Đời/Tình trạng và bấm <strong>Xem DS ↗</strong> để xem chi tiết từng thành viên).</li>
+                            <li><strong>Thống Kê Dòng Tộc toàn diện:</strong> Tính gộp đầy đủ cả <strong>Con cháu &amp; Vợ/Chồng trực tiếp</strong> từ nhánh vợ/chồng (Tổng quy mô, Nam/Nữ, Còn sống/Đã khuất, Thọ TB, lọc theo Can/Nhánh/Đời/Tình trạng và bấm <strong>Xem DS ↗</strong> để xem chi tiết từng thành viên).</li>
                             <li><strong>Bản đồ phần mộ</strong> và <strong>Tra cứu xưng hô họ hàng</strong>.</li>
                         </ul>
                     </li>
@@ -624,7 +624,7 @@
                 <h3 style="color: var(--primary); margin-bottom: 10px;">3. Quy tắc Thêm / Sửa & Thêm Nhanh Con trên cây</h3>
                 <ul class="guide-list">
                     <li><strong>➕ Thêm Nhanh Con (trực tiếp trên bảng hoặc trên cây):</strong> Bấm nút <strong>➕ Con</strong> ngay tại dòng/node của Cha hoặc Mẹ. Hệ thống tự động gắn <code>ID_CHA</code>, kế thừa <em>Can</em>, tự tăng <em>Đời + 1</em>, tự điền đúng <em>Cha / Mẹ</em> theo giới tính và gợi ý <em>Thứ tự con</em> tiếp theo. Có nút <strong>💾 Lưu & Thêm tiếp</strong> để gõ liên tiếp nhiều người con rất nhanh.</li>
-                    <li><strong>Node con gái (giới tính Nữ) có con:</strong> Hệ thống tự nhận diện và điền tên node Nữ vào <strong>Thân mẫu (Mẹ)</strong>, đồng thời lấy tên chồng từ mục Phối ngẫu điền vào <strong>Thân phụ (Cha)</strong> (và hiển thị nhãn <em>Chồng: ...</em> trên cây).</li>
+                    <li><strong>Node con gái (giới tính Nữ) có con:</strong> Hệ thống tự nhận diện và điền tên node Nữ vào <strong>Thân mẫu (Mẹ)</strong>, đồng thời lấy tên chồng từ mục Vợ/chồng điền vào <strong>Thân phụ (Cha)</strong> (và hiển thị nhãn <em>Chồng: ...</em> trên cây).</li>
                     <li><strong>Sắp xếp anh chị em bằng ô <code>Thứ tự con</code>:</strong> Điền số <code>1, 2, 3...</code> (1 = Con cả) trong form Thêm/Sửa để sắp xếp đúng thứ tự anh chị em từ trái sang phải trên cây phả hệ.</li>
                     <li><strong>Chọn Thân phụ (Cha) theo cây:</strong> Trong form Sửa/Thêm đầy đủ, ô <em>Chọn Thân phụ (Cha)</em> sắp xếp theo đúng cây phả hệ và hỗ trợ tìm tiếng Việt không dấu để phân biệt các vị trùng tên.</li>
                     <li><strong>Tách biệt Ngày mất & Ngày giỗ:</strong>
@@ -640,15 +640,15 @@
             </div>
 
             <div class="card">
-                <h3 style="color: var(--primary); margin-bottom: 10px;">4. Quản lý Phối ngẫu (Nhánh PN) & Lịch Kỵ Giỗ Tổng Hợp</h3>
+                <h3 style="color: var(--primary); margin-bottom: 10px;">4. Quản lý Vợ/Chồng (Nhánh PN) & Lịch Kỵ Giỗ Tổng Hợp</h3>
                 <ul class="guide-list">
-                    <li><strong>Quản lý Nhánh Phối Ngẫu (<code>nhanh_phoi_ngau</code> &amp; <code>lien_ket_phoi_ngau</code>):</strong> Bấm nút <strong>🌿 Nhánh PN</strong> ở từng nhân đinh để thêm/sửa chi tiết vợ/chồng và thành viên nhánh ngoại (hỗ trợ gắn cặp <strong>💍 Vợ/Chồng nội bộ bên ngoại</strong> như cha mẹ vợ/chồng). Nếu 1 người bên ngoại có quan hệ với nhiều người họ Bạch, dùng mục <strong>🔗 Gắn người bên ngoại đã có</strong> để liên kết chéo từ 1 hồ sơ gốc duy nhất (khi gỡ ở 1 nhánh sẽ không làm mất hồ sơ ở các nhánh còn lại).</li>
-                    <li><strong>Nhiều Phối ngẫu (2–3 vợ/chồng):</strong> Nếu nhập trực tiếp ở ô Phối ngẫu, ngăn cách từng người bằng <strong>dấu chấm phẩy <code>;</code></strong>, ví dụ: <code>Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (giỗ 15/08 ÂL)</code>. Hệ thống tự hiện danh sách chọn <em>Bà 1 / Bà 2</em> khi bấm <strong>➕ Con</strong>.</li>
-                    <li><strong>Lưu ý đồng bộ Phối ngẫu:</strong> Khi sửa ô <em>Phối ngẫu</em> của Cha/Mẹ, hệ thống không tự ghi đè sang cột Mẹ/Cha của các con đã nhập trước đó (để bảo vệ dữ liệu gia đình có nhiều bà).</li>
+                    <li><strong>Quản lý Nhánh Vợ/Chồng (<code>nhanh_phoi_ngau</code> &amp; <code>lien_ket_phoi_ngau</code>):</strong> Bấm nút <strong>🌿 Nhánh PN</strong> ở từng nhân đinh để thêm/sửa chi tiết vợ/chồng và thành viên nhánh ngoại (hỗ trợ gắn cặp <strong>💍 Vợ/Chồng nội bộ bên ngoại</strong> như cha mẹ vợ/chồng). Nếu 1 người bên ngoại có quan hệ với nhiều người họ Bạch, dùng mục <strong>🔗 Gắn người bên ngoại đã có</strong> để liên kết chéo từ 1 hồ sơ gốc duy nhất (khi gỡ ở 1 nhánh sẽ không làm mất hồ sơ ở các nhánh còn lại).</li>
+                    <li><strong>Nhiều Vợ/chồng (2–3 vợ/chồng):</strong> Nếu nhập trực tiếp ở ô Vợ/chồng, ngăn cách từng người bằng <strong>dấu chấm phẩy <code>;</code></strong>, ví dụ: <code>Bà 1: Nguyễn Thị A (giỗ 10/02 ÂL); Bà 2: Trần Thị B (giỗ 15/08 ÂL)</code>. Hệ thống tự hiện danh sách chọn <em>Bà 1 / Bà 2</em> khi bấm <strong>➕ Con</strong>.</li>
+                    <li><strong>Lưu ý đồng bộ Vợ/chồng:</strong> Khi sửa ô <em>Vợ/chồng</em> của Cha/Mẹ, hệ thống không tự ghi đè sang cột Mẹ/Cha của các con đã nhập trước đó (để bảo vệ dữ liệu gia đình có nhiều bà).</li>
                     <li><strong>Lịch Kỵ Giỗ Tổng Hợp (3 nguồn dữ liệu):</strong> Tab <strong>📅 Quản Lý Lịch Kỵ Giỗ</strong> tự động hợp nhất dữ liệu từ <strong>👤 Nhân đinh</strong>, <strong>🌿 Nhánh PN</strong> và <strong>📜 Bảng Kỵ Giỗ</strong> (gắn nhãn màu rõ ràng cho từng dòng):
                         <ul style="margin-top: 4px; padding-left: 18px;">
                             <li><strong>Nguyên tắc sửa đúng nguồn gốc:</strong> Người đã có trong nhánh sẽ hiển thị nút <strong>👤 Sửa ở Nhân đinh</strong> hoặc <strong>🌿 Sửa ở Nhánh PN</strong> để cập nhật tận gốc, tránh sai lệch hoặc trùng lặp dữ liệu.</li>
-                            <li><strong>Thêm/Sửa Tiền nhân cổ (chỉ Admin toàn quyền):</strong> Nút <strong>➕ Thêm Ngày Giỗ</strong> và <strong>✏️ Sửa / 🗑️ Xóa</strong> trên sheet <code>Bảng Kỵ Giỗ</code> chỉ dùng cho các tiền nhân cổ không nằm trong nhánh con cháu hoặc phối ngẫu.</li>
+                            <li><strong>Thêm/Sửa Tiền nhân cổ (chỉ Admin toàn quyền):</strong> Nút <strong>➕ Thêm Ngày Giỗ</strong> và <strong>✏️ Sửa / 🗑️ Xóa</strong> trên sheet <code>Bảng Kỵ Giỗ</code> chỉ dùng cho các tiền nhân cổ không nằm trong nhánh con cháu hoặc vợ/chồng.</li>
                             <li><strong>Hiển thị gọn cột Ghi chú &amp; định dạng ngày:</strong> Ghi chú tiểu sử dài được tự động tóm tắt gọn tối đa 2 dòng kèm nút <strong>Xem thêm / Thu gọn</strong>; hệ thống nhận diện chuẩn cả ngày giỗ Âm lịch có kèm năm Can Chi (VD: <code>08/01 ÂL Nhâm Thân</code>).</li>
                         </ul>
                     </li>
@@ -659,7 +659,7 @@
             <div class="card">
                 <h3 style="color: var(--primary); margin-bottom: 10px;">5. Kiểm tra dữ liệu &amp; Nhật ký thay đổi</h3>
                 <ul class="guide-list">
-                    <li><strong>🩺 Kiểm tra sức khỏe dữ liệu:</strong> Hỗ trợ rà soát lỗi trùng <code>STT</code>, thiếu liên kết Cha, bất thường năm sinh/mất và lỗi liên kết nhánh phối ngẫu.</li>
+                    <li><strong>🩺 Kiểm tra sức khỏe dữ liệu:</strong> Hỗ trợ rà soát lỗi trùng <code>STT</code>, thiếu liên kết Cha, bất thường năm sinh/mất và lỗi liên kết nhánh vợ/chồng.</li>
                     <li><strong>📜 Nhật ký thay đổi:</strong> Tự động ghi nhận lịch sử đăng ký, xét duyệt và thêm/sửa/xóa dữ liệu vào sheet <code>lich_su</code>.</li>
                     <li><strong>🌳 Khai thác gia phả bảo mật:</strong> Tab <strong>🌳 Khai Thác Gia Phả</strong> (tương tự giao diện tra cứu đầy đủ) chỉ mở cho các tài khoản đã được Admin xét duyệt; chức năng xuất/tải file HTML ra ngoài đã được tắt để bảo vệ thông tin dòng họ.</li>
                 </ul>
@@ -756,7 +756,7 @@
                     </div>
                 </div>
 
-                <div class="form-section-title">2. Quan hệ huyết thống (Cha • Mẹ • Phối ngẫu)</div>
+                <div class="form-section-title">2. Quan hệ huyết thống (Cha • Mẹ • Vợ/chồng)</div>
                 <div class="form-grid">
                     <div class="form-group full">
                         <label>Chọn Thân phụ (Cha) trong gia phả (sắp xếp theo cây, tự động gắn ID_CHA)</label>
@@ -783,13 +783,13 @@
                     <div class="form-group">
                         <label>Thân mẫu (Mẹ) <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(chọn từ danh sách)</span></label>
                         <select id="f_me_select" onchange="onParentNameSelectChange('me')"></select>
-                        <input type="text" id="f_me" readonly placeholder="Chọn từ danh sách phối ngẫu của Cha" style="margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
-                        <small class="field-hint">Chọn đúng người Mẹ từ danh sách Phối ngẫu của Cha ở trên (hạn chế nhập tay sai chính tả).</small>
+                        <input type="text" id="f_me" readonly placeholder="Chọn từ danh sách vợ/chồng của Cha" style="margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                        <small class="field-hint">Chọn đúng người Mẹ từ danh sách Vợ/chồng của Cha ở trên (hạn chế nhập tay sai chính tả).</small>
                     </div>
                     <div class="form-group full">
-                        <label>Phối ngẫu (Vợ / Chồng) <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự đồng bộ từ Nhánh Phối Ngẫu)</span></label>
+                        <label>Vợ/Chồng <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự đồng bộ từ Nhánh Vợ/Chồng)</span></label>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                            <input type="text" id="f_phoi_ngau" readonly placeholder="Tự động đồng bộ khi nhập tại Nhánh Phối Ngẫu" style="flex:1; min-width:220px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                            <input type="text" id="f_phoi_ngau" readonly placeholder="Tự động đồng bộ khi nhập tại Nhánh Vợ/Chồng" style="flex:1; min-width:220px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
                             <button type="button" id="btnEditSpouseViaBranch" class="btn btn-light btn-sm" style="display:none;" onclick="openSpouseBranchManager(Number(document.getElementById('f_stt').value))">🌿 Sửa ở Nhánh PN</button>
                         </div>
                         <small class="field-hint">Ô này bị khóa sửa trực tiếp. Để thêm/sửa vợ hoặc chồng, bấm <b>🌿 Sửa ở Nhánh PN</b> (hoặc nút <b>🌿 PN</b> ngoài danh sách) và chọn Quan hệ <code>Vợ / Chồng</code>.</small>
@@ -870,7 +870,7 @@
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" id="btnOpenSpouseBranchFromModal" class="btn btn-light" style="margin-right:auto; display:none;" onclick="openSpouseBranchManager(Number(document.getElementById('f_stt').value))">🌿 Nhánh Phối Ngẫu</button>
+                    <button type="button" id="btnOpenSpouseBranchFromModal" class="btn btn-light" style="margin-right:auto; display:none;" onclick="openSpouseBranchManager(Number(document.getElementById('f_stt').value))">🌿 Nhánh Vợ/Chồng</button>
                     <button type="button" class="btn btn-light" onclick="closeModal('personModal')">Hủy</button>
                     <button type="submit" class="btn btn-primary">💾 Lưu Vào Excel</button>
                 </div>
@@ -878,11 +878,11 @@
         </div>
     </div>
 
-    <!-- MODAL NHÁNH PHỐI NGẪU / BÊN NGOẠI -->
+    <!-- MODAL NHÁNH VỢ/CHỒNG / BÊN NGOẠI -->
     <div id="spouseBranchModal" class="modal" style="z-index: 1200;">
         <div class="modal-box" style="max-width: 820px;">
             <div class="modal-header">
-                <h2 id="sbModalTitle">🌿 Nhánh Phía Người Phối Ngẫu</h2>
+                <h2 id="sbModalTitle">🌿 Nhánh Phía Vợ/Chồng</h2>
                 <button class="close-btn" onclick="closeModal('spouseBranchModal')">&times;</button>
             </div>
             <div id="sbModalSubtitle" style="font-size:0.86rem; color:var(--muted); margin-bottom:10px;"></div>
@@ -905,7 +905,7 @@
                         <tr>
                             <th>Họ và Tên / Bố Mẹ Đẻ</th>
                             <th>Quan hệ / Thứ tự</th>
-                            <th>Phối ngẫu cầu nối</th>
+                            <th>Vợ/chồng cầu nối</th>
                             <th>Sinh / Mất / Giỗ</th>
                             <th style="text-align:right;">Thao tác</th>
                         </tr>
@@ -922,12 +922,12 @@
                     </select>
                     <button type="button" class="btn btn-primary btn-sm" onclick="linkExistingSpouseMember()" style="white-space:nowrap;">🔗 Gắn vào nhánh này</button>
                 </div>
-                <div style="font-size:0.76rem; color:#15803d; margin-top:5px;">Mẹo: Điền sẵn <em>Phối ngẫu cầu nối</em> &amp; <em>Quan hệ</em> ở form bên dưới trước khi bấm Gắn (hoặc sửa lại sau khi gắn).</div>
+                <div style="font-size:0.76rem; color:#15803d; margin-top:5px;">Mẹo: Điền sẵn <em>Vợ/chồng cầu nối</em> &amp; <em>Quan hệ</em> ở form bên dưới trước khi bấm Gắn (hoặc sửa lại sau khi gắn).</div>
             </div>
             <form id="sbForm" onsubmit="saveSpouseBranchMember(event)" style="border-top:1px solid #e5e7eb; padding-top:14px;">
                 <input type="hidden" id="sb_id">
                 <input type="hidden" id="sb_stt_lien_ket">
-                <div class="form-section-title" id="sbFormTitle" style="margin-top:0;">➕ Thêm Thành Viên Nhánh Phối Ngẫu</div>
+                <div class="form-section-title" id="sbFormTitle" style="margin-top:0;">➕ Thêm Thành Viên Nhánh Vợ/Chồng</div>
                 <div id="sbSharedWarning" style="display:none; background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:6px; padding:8px 10px; font-size:0.82rem; margin-bottom:10px;"></div>
                 <div class="form-grid">
                     <div class="form-group">
@@ -935,7 +935,7 @@
                         <input type="text" id="sb_ho_ten" required placeholder="VD: Hồ Văn Cựu Học">
                     </div>
                     <div class="form-group">
-                        <label>Phối ngẫu cầu nối (Vợ/Chồng của nhân đinh)</label>
+                        <label>Vợ/chồng cầu nối (Vợ/Chồng của nhân đinh)</label>
                         <input type="text" id="sb_ten_phoi_ngau" list="sbSpouseOptions" placeholder="VD: Hồ Thị Tam">
                         <datalist id="sbSpouseOptions"></datalist>
                     </div>
@@ -961,13 +961,13 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Cha đẻ (trong nhánh phối ngẫu)</label>
+                        <label>Cha đẻ (trong nhánh vợ/chồng)</label>
                         <select id="sb_id_cha_ngoai">
                             <option value="0">— Chưa chọn Cha đẻ —</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Mẹ đẻ (trong nhánh phối ngẫu)</label>
+                        <label>Mẹ đẻ (trong nhánh vợ/chồng)</label>
                         <select id="sb_id_me_ngoai">
                             <option value="0">— Chưa chọn Mẹ đẻ —</option>
                         </select>
@@ -1022,7 +1022,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" onclick="resetSpouseBranchForm()">↺ Nhập mới</button>
                     <button type="button" class="btn btn-light" onclick="closeModal('spouseBranchModal')">Đóng</button>
-                    <button type="submit" id="sbSaveBtn" class="btn btn-primary auth-only">💾 Lưu Nhánh Phối Ngẫu</button>
+                    <button type="submit" id="sbSaveBtn" class="btn btn-primary auth-only">💾 Lưu Nhánh Vợ/Chồng</button>
                 </div>
             </form>
         </div>
@@ -1099,8 +1099,8 @@
                     <div class="form-group full" id="qc_other_parent_group">
                         <label id="qc_other_parent_label">Thân mẫu (Mẹ)</label>
                         <select id="qc_spouse_select" style="margin-bottom:6px;" onchange="onQuickSpouseSelect()"></select>
-                        <input type="text" id="qc_other_parent_input" readonly placeholder="Tự động lấy theo Phối ngẫu đã chọn" style="background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
-                        <small class="field-hint">Chọn từ danh sách Phối ngẫu ở trên (hạn chế nhập tay sai lệch dữ liệu).</small>
+                        <input type="text" id="qc_other_parent_input" readonly placeholder="Tự động lấy theo Vợ/chồng đã chọn" style="background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                        <small class="field-hint">Chọn từ danh sách Vợ/chồng ở trên (hạn chế nhập tay sai lệch dữ liệu).</small>
                     </div>
                     <div class="form-group">
                         <label>Giới tính</label>
@@ -1382,7 +1382,7 @@
                 </div>
                 <div class="atree-actions">
                     ${hasKids ? `<button type="button" class="atree-toggle" onclick="toggleAdminTreeNode(${node.stt})">${isExpanded ? "–" : "+"} (${node._children.length} con)</button>` : ""}
-                    <button type="button" class="btn btn-light btn-sm" title="Nhánh phía người phối ngẫu" onclick="openSpouseBranchManager(${node.stt})">🌿 PN</button>
+                    <button type="button" class="btn btn-light btn-sm" title="Nhánh phía vợ/chồng" onclick="openSpouseBranchManager(${node.stt})">🌿 PN</button>
                     ${canEditPerson(node) ? `
                         <button type="button" class="btn btn-green btn-sm auth-only" onclick="openQuickChildModal(${node.stt})">➕ Con</button>
                         <button type="button" class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${node.stt})">✏️ Sửa</button>
@@ -1459,6 +1459,52 @@
             }
         }
 
+        function _buildAdminSpouseSearchMap() {
+            const sbMap = new Map();
+            const sbs = (appData && Array.isArray(appData.spouse_branches)) ? appData.spouse_branches : [];
+            sbs.forEach(sb => {
+                const sbText = stripAccents(`${sb.ho_ten || ""} ${sb.ten_phoi_ngau || ""} ${sb.quan_he || ""} ${sb.dia_chi || ""} ${sb.ghi_chu || ""}`);
+                if (!sbText) return;
+                const links = (Array.isArray(sb.links) && sb.links.length)
+                    ? sb.links
+                    : (sb.stt_lien_ket ? [{ stt_lien_ket: sb.stt_lien_ket, ten_phoi_ngau: sb.ten_phoi_ngau, quan_he: sb.quan_he }] : []);
+                links.forEach(lk => {
+                    const stt = Number(lk?.stt_lien_ket || 0);
+                    if (!stt) return;
+                    const lkText = stripAccents(`${lk.ten_phoi_ngau || ""} ${lk.quan_he || ""}`);
+                    const combined = lkText ? `${sbText} ${lkText}` : sbText;
+                    sbMap.set(stt, sbMap.has(stt) ? `${sbMap.get(stt)} ${combined}` : combined);
+                });
+            });
+            return sbMap;
+        }
+
+        function _matchesAdminPerson(p, qNorm, sbMap) {
+            if (!p) return false;
+            if (!qNorm) return true;
+            const hay = stripAccents([
+                p.ma, p.ho_ten, p.huy, p.cha, p.me, p.phoi_ngau,
+                p.sdt, p.facebook, p.dia_chi, p.nghe_nghiep,
+                p.nam_sinh, p.nam_mat, p.ngay_mat, p.ngay_gio
+            ].filter(Boolean).join(" "));
+            if (hay.includes(qNorm)) return true;
+            const sbExtra = sbMap && p.stt ? sbMap.get(Number(p.stt)) : "";
+            return Boolean(sbExtra && sbExtra.includes(qNorm));
+        }
+
+        function _switchAdminBranchIfNeeded(matchedPeople) {
+            if (!Array.isArray(matchedPeople) || matchedPeople.length === 0) return false;
+            const hasVisibleNode = matchedPeople.some(p => Boolean(document.getElementById(`atree-node-${p.stt}`)));
+            if (hasVisibleNode) return false;
+            const firstCan = matchedPeople[0]?.can;
+            const targetBranch = ["Can 1", "Can 2", "Can 3", "Can 4"].includes(firstCan) ? firstCan : "ALL";
+            if (currentTreeBranch === targetBranch) return false;
+            const pill = Array.from(document.querySelectorAll(".atree-pill"))
+                .find(b => (b.getAttribute("onclick") || "").includes(`'${targetBranch}'`));
+            setTreeBranch(targetBranch, pill || null);
+            return true;
+        }
+
         function searchAdminTree(fromTreeInput = false) {
             const treeEl = document.getElementById("treeSearchInput");
             const topEl = document.getElementById("searchInput");
@@ -1472,25 +1518,29 @@
             document.querySelectorAll("#adminTreeRoot .atree-node").forEach(n => n.classList.remove("highlight"));
             if (!q && doiVal === "ALL") return;
 
-            appData.people.forEach(p => {
-                if (doiVal !== "ALL" && p.doi !== doiVal) return;
-                const hay = stripAccents(`${p.ho_ten} ${p.huy} ${p.ma} ${p.sdt} ${p.phoi_ngau} ${p.dia_chi} ${p.nam_sinh} ${p.ngay_gio}`);
-                if (!q || hay.includes(q)) {
-                    const nodeEl = document.getElementById(`atree-node-${p.stt}`);
-                    if (nodeEl) {
-                        nodeEl.classList.add("highlight");
-                        let parentLi = nodeEl.closest(".atree-item")?.parentElement?.closest(".atree-item");
-                        while (parentLi) {
-                            const pStt = parseInt(parentLi.id.replace("atree-item-", ""), 10);
-                            parentLi.classList.remove("collapsed");
-                            expandedTreeStts.add(pStt);
-                            const btn = parentLi.querySelector(":scope > .atree-node .atree-toggle");
-                            if (btn) {
-                                const m = btn.textContent.match(/\(\d+ con\)/);
-                                btn.textContent = `– ${m ? m[0] : ""}`;
-                            }
-                            parentLi = parentLi.parentElement?.closest(".atree-item");
+            const sbMap = _buildAdminSpouseSearchMap();
+            const matched = appData.people.filter(p => {
+                if (doiVal !== "ALL" && p.doi !== doiVal) return false;
+                return _matchesAdminPerson(p, q, sbMap);
+            });
+
+            if (q && _switchAdminBranchIfNeeded(matched)) return;
+
+            matched.forEach(p => {
+                const nodeEl = document.getElementById(`atree-node-${p.stt}`);
+                if (nodeEl) {
+                    nodeEl.classList.add("highlight");
+                    let parentLi = nodeEl.closest(".atree-item")?.parentElement?.closest(".atree-item");
+                    while (parentLi) {
+                        const pStt = parseInt(parentLi.id.replace("atree-item-", ""), 10);
+                        parentLi.classList.remove("collapsed");
+                        expandedTreeStts.add(pStt);
+                        const btn = parentLi.querySelector(":scope > .atree-node .atree-toggle");
+                        if (btn) {
+                            const m = btn.textContent.match(/\(\d+ con\)/);
+                            btn.textContent = `– ${m ? m[0] : ""}`;
                         }
+                        parentLi = parentLi.parentElement?.closest(".atree-item");
                     }
                 }
             });
@@ -1707,7 +1757,7 @@
 
                 const meOpts = [...spouses];
                 if (curMe && !meOpts.includes(curMe)) meOpts.unshift(curMe);
-                meSel.innerHTML = `<option value="">— Chọn Mẹ (từ Phối ngẫu của Cha) —</option>` +
+                meSel.innerHTML = `<option value="">— Chọn Mẹ (từ Vợ/chồng của Cha) —</option>` +
                     meOpts.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("") +
                     `<option value="__CUSTOM__">✏️ Nhập tay khác...</option>`;
                 if (!isInitialLoad) {
@@ -1843,16 +1893,15 @@
         }
 
         function renderPeople() {
-            const q = document.getElementById("searchInput").value.toLowerCase().trim();
+            const q = stripAccents(document.getElementById("searchInput").value.trim());
             const can = document.getElementById("canFilter").value;
             const doi = document.getElementById("doiFilter").value;
+            const sbMap = q ? _buildAdminSpouseSearchMap() : null;
 
             const filtered = appData.people.filter(p => {
                 if (can !== "ALL" && p.can !== can) return false;
                 if (doi !== "ALL" && p.doi !== doi) return false;
-                if (!q) return true;
-                const hay = `${p.ma} ${p.ho_ten} ${p.huy} ${p.cha} ${p.me} ${p.nam_sinh} ${p.nam_mat} ${p.ngay_mat} ${p.ngay_gio} ${p.sdt} ${p.facebook} ${p.dia_chi} ${p.nghe_nghiep}`.toLowerCase();
-                return hay.includes(q);
+                return _matchesAdminPerson(p, q, sbMap);
             });
 
             const tbody = document.getElementById("peopleBody");
@@ -1886,7 +1935,7 @@
                     </td>
                     <td>${contactHtml || '<span style="color:#9ca3af;">—</span>'}</td>
                     <td style="white-space: nowrap;">
-                        <button class="btn btn-light btn-sm" title="Nhánh phía người phối ngẫu" onclick="openSpouseBranchManager(${p.stt})">🌿 PN</button>
+                        <button class="btn btn-light btn-sm" title="Nhánh phía vợ/chồng" onclick="openSpouseBranchManager(${p.stt})">🌿 PN</button>
                         ${canEditPerson(p) ? `
                             <button class="btn btn-green btn-sm auth-only" title="Thêm nhanh con của người này" onclick="openQuickChildModal(${p.stt})">➕ Con</button>
                             <button class="btn btn-blue btn-sm auth-only" onclick="openPersonModal(${p.stt})">✏️ Sửa</button>
@@ -1941,12 +1990,12 @@
             `;
 
             document.getElementById("qc_other_parent_label").textContent = isFemale
-                ? "Thân phụ (Cha) — chọn từ danh sách Phối ngẫu"
-                : "Thân mẫu (Mẹ) — chọn từ danh sách Phối ngẫu";
+                ? "Thân phụ (Cha) — chọn từ danh sách Vợ/chồng"
+                : "Thân mẫu (Mẹ) — chọn từ danh sách Vợ/chồng";
 
             const sel = document.getElementById("qc_spouse_select");
             const inp = document.getElementById("qc_other_parent_input");
-            sel.innerHTML = `<option value="">— ${spouses.length ? "Không chọn" : "Chưa ghi phối ngẫu"} —</option>`;
+            sel.innerHTML = `<option value="">— ${spouses.length ? "Không chọn" : "Chưa ghi vợ/chồng"} —</option>`;
             spouses.forEach((sp, idx) => {
                 const opt = document.createElement("option");
                 opt.value = sp;
@@ -2203,10 +2252,10 @@
             if (!p) return;
             _sbCurrentPerson = p;
             document.getElementById("sb_stt_lien_ket").value = p.stt;
-            document.getElementById("sbModalTitle").textContent = `🌿 Nhánh Phía Người Phối Ngẫu — ${p.ho_ten} (#${p.stt})`;
+            document.getElementById("sbModalTitle").textContent = `🌿 Nhánh Phía Vợ/Chồng — ${p.ho_ten} (#${p.stt})`;
             document.getElementById("sbModalSubtitle").textContent = p.phoi_ngau
-                ? `Phối ngẫu ghi nhận: ${p.phoi_ngau}`
-                : "Chưa ghi phối ngẫu trong hồ sơ chính (vẫn có thể thêm thành viên bên ngoại/nhà vợ-chồng).";
+                ? `Vợ/chồng ghi nhận: ${p.phoi_ngau}`
+                : "Chưa ghi vợ/chồng trong hồ sơ chính (vẫn có thể thêm thành viên bên ngoại/nhà vợ-chồng).";
 
             const dl = document.getElementById("sbSpouseOptions");
             const spouseNames = (p.phoi_ngau || "").split(";").map(s => s.trim()).filter(Boolean)
@@ -2408,7 +2457,7 @@
             renderSpouseBranchTree();
 
             if (!_sbItems.length) {
-                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:14px;">Chưa có thành viên nào trong nhánh phối ngẫu.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:14px;">Chưa có thành viên nào trong nhánh vợ/chồng.</td></tr>`;
                 return;
             }
             const byId = new Map((appData.spouse_branches || _sbItems).map(x => [x.id, x]));
@@ -2453,7 +2502,7 @@
             const root = document.getElementById("sbTreeRoot");
             if (!root) return;
             if (!_sbItems.length) {
-                root.innerHTML = `<div style="text-align:center; color:var(--muted); padding:14px;">Chưa có thành viên nào trong nhánh phối ngẫu. Hãy dùng form bên dưới để thêm gốc nhánh hoặc thành viên mới.</div>`;
+                root.innerHTML = `<div style="text-align:center; color:var(--muted); padding:14px;">Chưa có thành viên nào trong nhánh vợ/chồng. Hãy dùng form bên dưới để thêm gốc nhánh hoặc thành viên mới.</div>`;
                 return;
             }
 
@@ -2610,7 +2659,7 @@
                 const roots = childrenMap.get(0) || [];
                 return `
                     <div style="margin-bottom:14px;">
-                        <div style="font-weight:700; color:var(--primary); font-size:0.9rem; margin-bottom:6px;">🌿 Phối ngẫu cầu nối: ${escapeHtml(gName)} (${groupItems.length} người)</div>
+                        <div style="font-weight:700; color:var(--primary); font-size:0.9rem; margin-bottom:6px;">🌿 Vợ/chồng cầu nối: ${escapeHtml(gName)} (${groupItems.length} người)</div>
                         <ul class="atree">${roots.map(renderNode).join("")}</ul>
                     </div>
                 `;
@@ -2686,7 +2735,7 @@
 
         function resetSpouseBranchForm() {
             document.getElementById("sb_id").value = "";
-            document.getElementById("sbFormTitle").textContent = "➕ Thêm Thành Viên Nhánh Phối Ngẫu";
+            document.getElementById("sbFormTitle").textContent = "➕ Thêm Thành Viên Nhánh Vợ/Chồng";
             const warnEl = document.getElementById("sbSharedWarning");
             if (warnEl) warnEl.style.display = "none";
             ["sb_ho_ten", "sb_quan_he", "sb_thu_tu", "sb_nam_sinh", "sb_nam_mat", "sb_ngay_gio", "sb_mo_phan", "sb_mo_phan_gps", "sb_sdt", "sb_dia_chi", "sb_ghi_chu"].forEach(id => {
@@ -2709,7 +2758,7 @@
                 const cnt = (x.links || []).length;
                 if (cnt >= 2) {
                     warnEl.style.display = "block";
-                    warnEl.innerHTML = `⚠️ Hồ sơ này đang <strong>dùng chung cho ${cnt} nhánh họ Bạch</strong>. Mọi chỉnh sửa thông tin cá nhân (tên, năm sinh/mất, ngày giỗ, mộ phần) sẽ cập nhật đồng bộ cho cả ${cnt} nhánh; riêng <em>Phối ngẫu cầu nối</em> và <em>Quan hệ</em> chỉ áp dụng cho nhánh hiện tại.`;
+                    warnEl.innerHTML = `⚠️ Hồ sơ này đang <strong>dùng chung cho ${cnt} nhánh họ Bạch</strong>. Mọi chỉnh sửa thông tin cá nhân (tên, năm sinh/mất, ngày giỗ, mộ phần) sẽ cập nhật đồng bộ cho cả ${cnt} nhánh; riêng <em>Vợ/chồng cầu nối</em> và <em>Quan hệ</em> chỉ áp dụng cho nhánh hiện tại.`;
                 } else {
                     warnEl.style.display = "none";
                 }
@@ -2741,8 +2790,8 @@
             const sub = document.getElementById("sbModalSubtitle");
             if (sub) {
                 sub.textContent = refreshed.phoi_ngau
-                    ? `Phối ngẫu ghi nhận: ${refreshed.phoi_ngau}`
-                    : "Chưa ghi phối ngẫu trong hồ sơ chính (vẫn có thể thêm thành viên bên ngoại/nhà vợ-chồng).";
+                    ? `Vợ/chồng ghi nhận: ${refreshed.phoi_ngau}`
+                    : "Chưa ghi vợ/chồng trong hồ sơ chính (vẫn có thể thêm thành viên bên ngoại/nhà vợ-chồng).";
             }
             const personModal = document.getElementById("personModal");
             if (personModal && personModal.classList.contains("active") && Number(document.getElementById("f_stt").value) === refreshed.stt) {
@@ -2781,7 +2830,7 @@
             });
             const data = await res.json();
             if (!res.ok) {
-                showToast(data.detail || "Lỗi lưu nhánh phối ngẫu", "error");
+                showToast(data.detail || "Lỗi lưu nhánh vợ/chồng", "error");
                 return;
             }
             showToast(data.message, "success");
@@ -2812,7 +2861,7 @@
             const curStt = _sbCurrentPerson ? _sbCurrentPerson.stt : null;
             const confirmMsg = linksCount >= 2
                 ? `Gỡ liên kết "${name}" khỏi nhánh #${curStt}?\n(Hồ sơ gốc vẫn được giữ nguyên cho ${linksCount - 1} nhánh khác.)`
-                : `Xóa "${name}" khỏi nhánh phối ngẫu?`;
+                : `Xóa "${name}" khỏi nhánh vợ/chồng?`;
             if (!confirm(confirmMsg)) return;
             const qs = curStt ? `?stt_lien_ket=${curStt}` : "";
             const res = await fetch(`/api/spouse-branches/${id}${qs}`, { method: "DELETE" });
@@ -3098,7 +3147,7 @@
         }
 
         async function extractAddressesFromNotes() {
-            if (!confirm("Hệ thống sẽ đọc mục Tiểu sử để: (1) điền Nơi ở hiện tại còn trống, (2) sửa Phối ngẫu bị cắt lỗi, và (3) bổ sung con của các bà họ Bạch còn thiếu lên dữ liệu gốc (không trùng lặp). Tiếp tục?")) {
+            if (!confirm("Hệ thống sẽ đọc mục Tiểu sử để: (1) điền Nơi ở hiện tại còn trống, (2) sửa Vợ/chồng bị cắt lỗi, và (3) bổ sung con của các bà họ Bạch còn thiếu lên dữ liệu gốc (không trùng lặp). Tiếp tục?")) {
                 return;
             }
             const res = await fetch("/api/tools/extract-addresses", {

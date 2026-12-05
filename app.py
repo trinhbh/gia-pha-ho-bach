@@ -537,9 +537,9 @@ def create_spouse_branch_member(payload: SpouseBranchPayload, background_tasks: 
     _require_node_permission(user, target_stt=payload.stt_lien_ket)
     try:
         item = svc.add_spouse_branch_member(payload.model_dump())
-        background_tasks.add_task(svc.append_audit_log, user["email"], "Thêm nhánh phối ngẫu", f"#{payload.stt_lien_ket} · {payload.ho_ten}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Thêm nhánh vợ/chồng", f"#{payload.stt_lien_ket} · {payload.ho_ten}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
         _sync_viewer()
-        return {"status": "ok", "item": item, "message": f"Đã thêm '{payload.ho_ten}' vào nhánh phối ngẫu."}
+        return {"status": "ok", "item": item, "message": f"Đã thêm '{payload.ho_ten}' vào nhánh vợ/chồng."}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -557,7 +557,7 @@ def link_spouse_branch_member(payload: SpouseLinkPayload, background_tasks: Back
             quan_he=payload.quan_he or "",
             ghi_chu_lien_ket=payload.ghi_chu_lien_ket or "",
         )
-        background_tasks.add_task(svc.append_audit_log, user["email"], "Liên kết nhánh phối ngẫu", f"ID {payload.id_ngoai} ↔ #{payload.stt_lien_ket}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Liên kết nhánh vợ/chồng", f"ID {payload.id_ngoai} ↔ #{payload.stt_lien_ket}", f"{payload.ten_phoi_ngau} ({payload.quan_he})")
         _sync_viewer()
         return {"status": "ok", "item": item, "message": f"Đã liên kết '{item['ho_ten']}' vào nhánh #{payload.stt_lien_ket}."}
     except ValueError as exc:
@@ -570,7 +570,7 @@ def link_spouse_branch_member(payload: SpouseLinkPayload, background_tasks: Back
 def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, background_tasks: BackgroundTasks, user: dict = Depends(require_editor)):
     existing = next((x for x in svc.load_spouse_branches() if x["id"] == member_id), None)
     if not existing:
-        raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh vợ/chồng ID={member_id}.")
 
     scope_stt = payload.stt_lien_ket or existing["stt_lien_ket"]
     _require_node_permission(user, target_stt=scope_stt)
@@ -587,13 +587,13 @@ def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, back
             if changed_personal:
                 raise HTTPException(
                     status_code=403,
-                    detail="Hồ sơ này đang dùng chung với nhánh khác ngoài phạm vi quyền của bạn; chỉ được sửa Quan hệ / Phối ngẫu cầu nối tại nhánh của bạn.",
+                    detail="Hồ sơ này đang dùng chung với nhánh khác ngoài phạm vi quyền của bạn; chỉ được sửa Quan hệ / Vợ/chồng cầu nối tại nhánh của bạn.",
                 )
             update_link_only = True
 
     try:
         item = svc.update_spouse_branch_member(member_id, payload.model_dump(), update_link_only=update_link_only)
-        background_tasks.add_task(svc.append_audit_log, user["email"], "Sửa nhánh phối ngẫu", f"ID {member_id} · {payload.ho_ten}", f"#{scope_stt}")
+        background_tasks.add_task(svc.append_audit_log, user["email"], "Sửa nhánh vợ/chồng", f"ID {member_id} · {payload.ho_ten}", f"#{scope_stt}")
         _sync_viewer()
         return {"status": "ok", "item": item, "message": f"Đã cập nhật '{payload.ho_ten}'."}
     except ValueError as exc:
@@ -606,18 +606,18 @@ def edit_spouse_branch_member(member_id: int, payload: SpouseBranchPayload, back
 def remove_spouse_branch_member(member_id: int, background_tasks: BackgroundTasks, stt_lien_ket: Optional[int] = Query(None), user: dict = Depends(require_editor)):
     existing = next((x for x in svc.load_spouse_branches() if x["id"] == member_id), None)
     if not existing:
-        raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh phối ngẫu ID={member_id}.")
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy thành viên nhánh vợ/chồng ID={member_id}.")
     target_stt = stt_lien_ket or existing["stt_lien_ket"]
     _require_node_permission(user, target_stt=target_stt)
     try:
         res = svc.delete_spouse_branch_member(member_id, stt_lien_ket=target_stt)
-        action_lbl = "Gỡ liên kết nhánh phối ngẫu" if res.get("action") == "unlinked" else "Xóa nhánh phối ngẫu"
+        action_lbl = "Gỡ liên kết nhánh vợ/chồng" if res.get("action") == "unlinked" else "Xóa nhánh vợ/chồng"
         background_tasks.add_task(svc.append_audit_log, user["email"], action_lbl, f"ID {member_id} · {existing['ho_ten']}", f"#{target_stt}")
         _sync_viewer()
         msg = (
             f"Đã gỡ liên kết '{existing['ho_ten']}' khỏi nhánh #{target_stt} (hồ sơ vẫn giữ cho {res['remaining_links']} nhánh khác)."
             if res.get("action") == "unlinked"
-            else f"Đã xóa '{existing['ho_ten']}' khỏi nhánh phối ngẫu."
+            else f"Đã xóa '{existing['ho_ten']}' khỏi nhánh vợ/chồng."
         )
         return {"status": "ok", **res, "message": msg}
     except ValueError as exc:
