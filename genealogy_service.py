@@ -937,6 +937,8 @@ def update_user_access(
         saved_person_stt = int(raw_pstt) if raw_pstt else 0
     except ValueError:
         saved_person_stt = 0
+    if saved_person_stt > 0 and _is_active_user_status(current_row[status_col]):
+        _sync_user_contact_to_person(saved_person_stt, norm_email, excel_path=excel_path)
     return {
         "email": norm_email,
         "name": str(current_row[name_col]).strip(),
@@ -945,6 +947,67 @@ def update_user_access(
         "note": str(current_row[eff_note_col]).strip() if note_col >= 0 or note is not None else "",
         "person_stt": saved_person_stt,
     }
+
+
+def _format_user_contact_value(identity: str) -> str:
+    s = str(identity or "").strip()
+    if not s:
+        return ""
+    low = s.lower()
+    if low.startswith("fb:"):
+        fb_id = s[3:].strip()
+        return f"https://www.facebook.com/{fb_id}" if fb_id else ""
+    if s.isdigit():
+        return f"https://www.facebook.com/{s}"
+    return low
+
+
+@_invalidates_data_cache
+def _sync_user_contact_to_person(person_stt: int, identity: str, excel_path=EXCEL_PATH) -> bool:
+    """Cập nhật cột Link Facebook (cột S / cột 19) của nhân đinh khi phê duyệt tài khoản."""
+    contact_val = _format_user_contact_value(identity)
+    if not contact_val or int(person_stt or 0) <= 0:
+        return False
+
+    target_stt = int(person_stt)
+    if _use_gsheets(excel_path):
+        ss = _get_gsheet_spreadsheet()
+        ws = ss.worksheet("Toàn bộ nhân đinh")
+        all_rows = ws.get_all_values()
+        for idx, row in enumerate(all_rows):
+            if idx < 4 or not row:
+                continue
+            s = str(row[0] or "").strip()
+            if s.isdigit() and int(s) == target_stt:
+                existing = str(row[18] if len(row) > 18 else "").strip()
+                if contact_val.lower() in existing.lower():
+                    return False
+                new_val = f"{existing}; {contact_val}" if existing else contact_val
+                ws.update(f"S{idx + 1}", [[new_val]], value_input_option="USER_ENTERED")
+                return True
+        return False
+
+    if not os.path.exists(excel_path):
+        return False
+    wb = openpyxl.load_workbook(excel_path)
+    if "Toàn bộ nhân đinh" not in wb.sheetnames:
+        wb.close()
+        return False
+    ws = wb["Toàn bộ nhân đinh"]
+    updated = False
+    for r in range(5, ws.max_row + 1):
+        s = str(ws.cell(r, 1).value or "").strip()
+        if s.isdigit() and int(s) == target_stt:
+            existing = str(ws.cell(r, 19).value or "").strip()
+            if contact_val.lower() not in existing.lower():
+                new_val = f"{existing}; {contact_val}" if existing else contact_val
+                ws.cell(r, 19, new_val)
+                updated = True
+            break
+    if updated:
+        wb.save(excel_path)
+    wb.close()
+    return updated
 
 
 def delete_user_record(email: str, row_idx: int | None = None, excel_path=EXCEL_PATH) -> bool:
