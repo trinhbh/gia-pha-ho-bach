@@ -256,6 +256,73 @@ def serve_public_preview(request: Request, hide_private: bool = Query(False)):
     return HTMLResponse(content=result["html_content"])
 
 
+def _legal_page_html(title: str, body_html: str) -> HTMLResponse:
+    html = f"""<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>{title} — Gia Phả Họ Bạch</title>
+    <style>
+      body{{font-family:'Segoe UI',Arial,sans-serif;background:#f6f4f0;color:#1f2937;margin:0;padding:24px;line-height:1.65;}}
+      .box{{max-width:760px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:28px 32px;box-shadow:0 6px 20px rgba(0,0,0,0.06);}}
+      h1{{color:#7b1e1e;margin-top:0;font-size:1.5rem;}}
+      h2{{color:#7b1e1e;font-size:1.1rem;margin-top:20px;}}
+      a{{color:#7b1e1e;}}
+    </style></head><body><div class="box">
+    <h1>{title}</h1>
+    {body_html}
+    <p style="margin-top:24px;padding-top:14px;border-top:1px solid #e5e7eb;"><a href="/">← Quay lại Hệ thống Gia Phả Họ Bạch</a></p>
+    </div></body></html>"""
+    return HTMLResponse(content=html)
+
+
+@app.get("/privacy-policy", response_class=HTMLResponse)
+def serve_privacy_policy():
+    body = """
+    <p><strong>Hệ thống Gia Phả Họ Bạch</strong> (<code>https://gia-pha-ho-bach.onrender.com/</code>) là cổng thông tin nội bộ dành cho con cháu và người thân dòng họ Bạch.</p>
+    <h2>1. Thông tin chúng tôi thu thập</h2>
+    <p>Khi bạn đăng nhập bằng Google hoặc Facebook, hệ thống chỉ tiếp nhận thông tin định danh cơ bản gồm: <strong>Họ tên</strong>, <strong>Mã định danh/Email</strong> và <strong>Ảnh đại diện</strong> (nếu có) để Admin dòng họ xác minh và cấp quyền truy cập.</p>
+    <h2>2. Mục đích sử dụng</h2>
+    <ul>
+      <li>Xác thực thành viên thuộc dòng họ Bạch trước khi cho phép xem cây phả hệ và lịch kỵ giỗ.</li>
+      <li>Phân quyền đọc hoặc biên tập theo đúng vai trò (Viewer, Editor, Admin).</li>
+      <li>Ghi nhận nhật ký chỉnh sửa nội bộ nhằm bảo vệ tính toàn vẹn của dữ liệu gia phả.</li>
+    </ul>
+    <h2>3. Cam kết bảo mật</h2>
+    <p>Chúng tôi <strong>không bán, không trao đổi và không chia sẻ</strong> thông tin tài khoản của người dùng cho bất kỳ bên thứ ba nào phục vụ mục đích thương mại hoặc quảng cáo.</p>
+    <h2>4. Liên hệ</h2>
+    <p>Mọi thắc mắc về quyền riêng tư xin liên hệ quản trị viên qua email: <a href="mailto:trinhbh@gmail.com">trinhbh@gmail.com</a>.</p>
+    """
+    return _legal_page_html("Chính Sách Quyền Riêng Tư", body)
+
+
+@app.get("/data-deletion", response_class=HTMLResponse)
+def serve_data_deletion():
+    body = """
+    <p>Nếu bạn đã đăng nhập vào <strong>Hệ thống Gia Phả Họ Bạch</strong> bằng tài khoản Facebook hoặc Google và muốn xóa dữ liệu tài khoản của mình khỏi hệ thống, vui lòng thực hiện theo một trong hai cách sau:</p>
+    <h2>Cách 1: Gửi yêu cầu xóa trực tiếp tới Quản trị viên</h2>
+    <ul>
+      <li>Gửi email tới <a href="mailto:trinhbh@gmail.com">trinhbh@gmail.com</a> với tiêu đề <em>"Yêu cầu xóa dữ liệu tài khoản Gia Phả Họ Bạch"</em>, kèm họ tên hoặc email/Facebook ID đã dùng để đăng nhập.</li>
+      <li>Quản trị viên sẽ xóa bản ghi tài khoản của bạn khỏi danh sách truy cập trong vòng 48 giờ.</li>
+    </ul>
+    <h2>Cách 2: Gỡ quyền ứng dụng trên Facebook</h2>
+    <ol>
+      <li>Mở <strong>Cài đặt &amp; quyền riêng tư → Cài đặt → Ứng dụng và trang web</strong> trên Facebook.</li>
+      <li>Chọn ứng dụng <strong>gia_pha_ho_bach</strong> và bấm <strong>Gỡ (Remove)</strong>.</li>
+    </ol>
+    """
+    return _legal_page_html("Hướng Dẫn Xóa Dữ Liệu Người Dùng", body)
+
+
+@app.get("/terms", response_class=HTMLResponse)
+def serve_terms():
+    body = """
+    <p>Trang web <strong>Gia Phả Họ Bạch</strong> phục vụ mục đích lưu giữ, tra cứu gia phả và lịch kỵ giỗ trong nội bộ dòng họ.</p>
+    <ul>
+      <li>Thành viên cam kết sử dụng thông tin đúng mục đích dòng tộc, tôn trọng quyền riêng tư của người thân.</li>
+      <li>Không tự ý phát tán dữ liệu cá nhân (số điện thoại, địa chỉ) ra ngoài khi chưa có sự đồng ý.</li>
+    </ul>
+    """
+    return _legal_page_html("Điều Khoản Dịch Vụ", body)
+
+
 @app.get("/api/auth/config")
 def get_auth_config():
     return {
