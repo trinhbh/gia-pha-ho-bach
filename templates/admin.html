@@ -2628,13 +2628,34 @@
                                 if (filtered.length) mKids = filtered;
                             }
                             mKids = [...mKids].sort((a, b) => (_sbOrderWeight(a.thu_tu) - _sbOrderWeight(b.thu_tu)) || (a.stt - b.stt));
-                            const itemsHtml = mKids.map(k => {
+                            const countDesc = (arr, vis) => arr.reduce((acc, item) => {
+                                if (vis.has(item.stt)) return acc;
+                                const nv = new Set(vis); nv.add(item.stt);
+                                const sub = peopleArr.filter(p => p.id_cha === item.stt && !nv.has(p.stt));
+                                return acc + 1 + countDesc(sub, nv);
+                            }, 0);
+                            const totalDesc = countDesc(mKids, new Set([lp.stt]));
+                            const renderMainDescTree = (arr, vis) => arr.map(k => {
+                                if (vis.has(k.stt)) return "";
+                                const nv = new Set(vis); nv.add(k.stt);
                                 const kOrd = k.thu_tu ? ` (Thứ ${escapeHtml(k.thu_tu)})` : "";
-                                return `<button type="button" class="btn btn-light btn-sm" style="padding:2px 8px; font-size:0.75rem; border-color:#bfdbfe; color:#1e40af;" onclick="openPersonModal(${k.stt})">👤 ${escapeHtml(k.ho_ten)}${kOrd}</button>`;
+                                const kSp = k.phoi_ngau ? `<span style="font-size:0.73rem; color:#92400e; margin-left:5px;">💍 ${escapeHtml(k.phoi_ngau)}</span>` : "";
+                                const subKids = peopleArr.filter(p => p.id_cha === k.stt && !nv.has(p.stt))
+                                    .sort((a, b) => (_sbOrderWeight(a.thu_tu) - _sbOrderWeight(b.thu_tu)) || (a.stt - b.stt));
+                                const subHtml = subKids.length
+                                    ? `<div style="margin-top:3px; margin-left:10px; padding-left:8px; border-left:2px solid #93c5fd; display:flex; flex-direction:column; gap:3px;">${renderMainDescTree(subKids, nv)}</div>`
+                                    : "";
+                                return `<div>
+                                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                                        <button type="button" class="btn btn-light btn-sm" style="padding:2px 8px; font-size:0.75rem; border-color:#bfdbfe; color:#1e40af;" onclick="openPersonModal(${k.stt})">👤 ${escapeHtml(k.ho_ten)}${kOrd}</button>
+                                        ${kSp}
+                                    </div>
+                                    ${subHtml}
+                                </div>`;
                             }).join("");
                             blocks.push(`<div style="margin-top:6px; padding:6px 8px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px;">
-                                <div style="font-size:0.75rem; font-weight:700; color:#1e3a8a; margin-bottom:4px;">🌳 Con trên cây chính cùng #${lp.stt} ${escapeHtml(lp.ho_ten)} (${mKids.length}):</div>
-                                <div style="display:flex; flex-wrap:wrap; gap:5px;">${itemsHtml}</div>
+                                <div style="font-size:0.75rem; font-weight:700; color:#1e3a8a; margin-bottom:4px;">🌳 Con cháu trên cây chính cùng #${lp.stt} ${escapeHtml(lp.ho_ten)} (${totalDesc}):</div>
+                                <div style="display:flex; flex-direction:column; gap:4px;">${renderMainDescTree(mKids, new Set([lp.stt]))}</div>
                             </div>`);
                         });
                         return blocks.join("");

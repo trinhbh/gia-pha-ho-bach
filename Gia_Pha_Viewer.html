@@ -6927,14 +6927,35 @@
                       if (filtered.length) mKids = filtered;
                     }
                     mKids = [...mKids].sort((a, b) => (_sbOrderWeight(a.thu_tu) - _sbOrderWeight(b.thu_tu)) || (a.stt - b.stt));
-                    const itemsHtml = mKids.map(k => {
+                    const countDesc = (arr, vis) => arr.reduce((acc, item) => {
+                      if (vis.has(item.stt)) return acc;
+                      const nv = new Set(vis); nv.add(item.stt);
+                      const sub = people.filter(p => p.id_cha === item.stt && !nv.has(p.stt));
+                      return acc + 1 + countDesc(sub, nv);
+                    }, 0);
+                    const totalDesc = countDesc(mKids, new Set([lp.stt]));
+                    const renderMainDescTree = (arr, vis) => arr.map(k => {
+                      if (vis.has(k.stt)) return "";
+                      const nv = new Set(vis); nv.add(k.stt);
                       const kOrd = k.thu_tu ? ` <span style="background:#e0f2fe; color:#0369a1; border-radius:8px; padding:0 6px; font-size:0.72rem; font-weight:600;">Thứ ${escapeHtml(k.thu_tu)}</span>` : "";
                       const kYr = k.nam_sinh ? ` (${escapeHtml(k.nam_sinh)})` : "";
-                      return `<button type="button" onclick="closeSpouseBranchViewModal(); openModal(${k.stt});" style="background:#fff; border:1px solid #bfdbfe; color:#1e40af; border-radius:6px; padding:3px 9px; font-size:0.79rem; font-weight:600; cursor:pointer; text-align:left;">👤 ${escapeHtml(k.ten)}${kYr}${kOrd}</button>`;
+                      const kSp = k.phoi_ngau ? `<span style="font-size:0.74rem; color:#92400e; margin-left:6px;">💍 ${escapeHtml(k.phoi_ngau)}</span>` : "";
+                      const subKids = people.filter(p => p.id_cha === k.stt && !nv.has(p.stt))
+                        .sort((a, b) => (_sbOrderWeight(a.thu_tu) - _sbOrderWeight(b.thu_tu)) || (a.stt - b.stt));
+                      const subHtml = subKids.length
+                        ? `<div style="margin-top:4px; margin-left:12px; padding-left:8px; border-left:2px solid #93c5fd; display:flex; flex-direction:column; gap:4px;">${renderMainDescTree(subKids, nv)}</div>`
+                        : "";
+                      return `<div>
+                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                          <button type="button" onclick="closeSpouseBranchViewModal(); openModal(${k.stt});" style="background:#fff; border:1px solid #bfdbfe; color:#1e40af; border-radius:6px; padding:3px 9px; font-size:0.79rem; font-weight:600; cursor:pointer; text-align:left;">👤 ${escapeHtml(k.ten)}${kYr}${kOrd}</button>
+                          ${kSp}
+                        </div>
+                        ${subHtml}
+                      </div>`;
                     }).join("");
                     blocks.push(`<div style="margin-top:8px; padding:8px 10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px;">
-                      <div style="font-size:0.78rem; font-weight:700; color:#1e3a8a; margin-bottom:5px;">🌳 Con trên cây chính cùng #${lp.stt} ${escapeHtml(lp.ten)} (${mKids.length} người):</div>
-                      <div style="display:flex; flex-wrap:wrap; gap:6px;">${itemsHtml}</div>
+                      <div style="font-size:0.78rem; font-weight:700; color:#1e3a8a; margin-bottom:6px;">🌳 Con cháu trên cây chính cùng #${lp.stt} ${escapeHtml(lp.ten)} (${totalDesc} người):</div>
+                      <div style="display:flex; flex-direction:column; gap:5px;">${renderMainDescTree(mKids, new Set([lp.stt]))}</div>
                     </div>`);
                   });
                   return blocks.join("");
