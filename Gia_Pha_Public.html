@@ -771,8 +771,10 @@
     }
 
     .tree-search-box {
+      position: relative;
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 6px;
       flex: 1;
       min-width: 0;
@@ -818,8 +820,84 @@
       flex: 0 0 auto;
     }
 
-    .tree-search-box.is-collapsed .tree-search-input-wrap {
-      display: none;
+    .tree-search-box.is-collapsed .tree-search-input-wrap,
+    .tree-search-box.is-collapsed .tree-search-nav,
+    .tree-search-box.is-collapsed .tree-search-dropdown {
+      display: none !important;
+    }
+
+    .tree-search-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 0.8rem;
+      color: #9a3412;
+      flex-shrink: 0;
+    }
+
+    .tree-search-nav-btn {
+      border: 1px solid #fed7aa;
+      background: #ffffff;
+      color: #c2410c;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+
+    .tree-search-nav-btn:hover {
+      background: #ffedd5;
+    }
+
+    .tree-search-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 2500;
+      width: min(360px, 92vw);
+      max-height: 250px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+    }
+
+    .tree-search-dd-item {
+      padding: 8px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      font-size: 0.84rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tree-search-dd-item:last-child {
+      border-bottom: none;
+    }
+
+    .tree-search-dd-item:hover,
+    .tree-search-dd-item.active {
+      background: #fff7ed;
+    }
+
+    .member-card.search-active {
+      border: 3px solid #ea580c !important;
+      box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.25) !important;
+      transform: scale(1.03);
+    }
+
+    .vtree-node.search-active {
+      background: #ffedd5 !important;
+      border: 2px solid #ea580c !important;
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.2) !important;
     }
 
     .btn-search-toggle {
@@ -1775,9 +1853,11 @@
               <button type="button" class="btn-search-toggle" id="vtreeSearchToggleBtn" onclick="toggleTreeSearchBox('vtreeSearchBox', 'vtreeSearchInput', 'vtreeSearchToggleBtn')" title="Ẩn/hiện ô tìm kiếm">🔍 Ẩn tìm</button>
               <div class="tree-search-input-wrap">
                 <input type="text" id="vtreeSearchInput" placeholder="🔍 Tìm tên con cháu, vợ/chồng, bên ngoại..." class="search-input"
-                  style="padding: 9px 14px; font-size: 0.9rem;" oninput="updateSearchClearBtn(this, 'vtreeSearchClear'); searchVerticalTree()">
+                  style="padding: 9px 14px; font-size: 0.9rem;" oninput="updateSearchClearBtn(this, 'vtreeSearchClear'); searchVerticalTree()" onkeydown="handleTreeSearchKeydown('vertical', event)">
                 <button type="button" class="tree-search-clear" id="vtreeSearchClear" onclick="clearTreeSearch('vtreeSearchInput', 'vtreeSearchClear', searchVerticalTree)" title="Xóa tìm kiếm">✕</button>
               </div>
+              <div class="tree-search-nav" id="vtreeSearchNav" style="display:none;"></div>
+              <div class="tree-search-dropdown" id="vtreeSearchDropdown" style="display:none;"></div>
             </div>
             <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
               <button class="btn-tree-tool" onclick="toggleAllVerticalTree(true)"
@@ -1799,9 +1879,11 @@
                 <button type="button" class="btn-search-toggle" id="treeSearchToggleBtn" onclick="toggleTreeSearchBox('treeSearchBox', 'treeSearchInput', 'treeSearchToggleBtn')" title="Ẩn/hiện ô tìm kiếm">🔍 Ẩn tìm</button>
                 <div class="tree-search-input-wrap">
                   <input type="text" id="treeSearchInput" placeholder="Tìm tên, vợ/chồng, bên ngoại trên cây đồ họa..." class="search-input"
-                    style="min-width: 170px; padding: 7px 12px;" oninput="updateSearchClearBtn(this, 'treeSearchClear'); searchInTree()">
+                    style="min-width: 170px; padding: 7px 12px;" oninput="updateSearchClearBtn(this, 'treeSearchClear'); searchInTree()" onkeydown="handleTreeSearchKeydown('graph', event)">
                   <button type="button" class="tree-search-clear" id="treeSearchClear" onclick="clearTreeSearch('treeSearchInput', 'treeSearchClear', searchInTree)" title="Xóa tìm kiếm">✕</button>
                 </div>
+                <div class="tree-search-nav" id="treeSearchNav" style="display:none;"></div>
+                <div class="tree-search-dropdown" id="treeSearchDropdown" style="display:none;"></div>
               </div>
             </div>
             <div class="tree-controls-right">
@@ -23777,36 +23859,202 @@
       if (typeof renderFn === "function") renderFn(targetCan);
     }
 
+    const _treeSearchState = {
+      graph: { matches: [], index: -1 },
+      vertical: { matches: [], index: -1 }
+    };
+
+    function _getTreeSearchDomIds(mode) {
+      return mode === "graph"
+        ? { navId: "treeSearchNav", ddId: "treeSearchDropdown", prefix: "node-" }
+        : { navId: "vtreeSearchNav", ddId: "vtreeSearchDropdown", prefix: "vnode-" };
+    }
+
+    function _renderTreeSearchNav(mode) {
+      const { navId, ddId } = _getTreeSearchDomIds(mode);
+      const nav = document.getElementById(navId);
+      const dd = document.getElementById(ddId);
+      if (!nav) return;
+      const st = _treeSearchState[mode];
+      const inputId = mode === "graph" ? "treeSearchInput" : "vtreeSearchInput";
+      const hasQuery = Boolean((document.getElementById(inputId)?.value || "").trim());
+      if (!hasQuery) {
+        nav.style.display = "none";
+        nav.innerHTML = "";
+        if (dd) dd.style.display = "none";
+        return;
+      }
+      const total = st.matches.length;
+      nav.style.display = "inline-flex";
+      if (total === 0) {
+        nav.innerHTML = `<span style="font-weight:600;">0 kết quả</span>`;
+        if (dd) dd.style.display = "none";
+        return;
+      }
+      const cur = st.index >= 0 ? st.index + 1 : 1;
+      nav.innerHTML = `
+        <span style="font-weight:700; min-width:34px; text-align:center;">${cur}/${total}</span>
+        ${total > 1 ? `
+          <button type="button" class="tree-search-nav-btn" onclick="stepTreeSearchMatch('${mode}', -1)" title="Người trước (Shift+Enter)">◀</button>
+          <button type="button" class="tree-search-nav-btn" onclick="stepTreeSearchMatch('${mode}', 1)" title="Người tiếp (Enter)">▶</button>
+          <button type="button" class="tree-search-nav-btn" onclick="toggleTreeSearchDropdown('${mode}', event)" title="Danh sách kết quả">📋</button>
+        ` : ""}
+      `;
+      if (total <= 1 && dd) dd.style.display = "none";
+    }
+
+    function _renderTreeSearchDropdown(mode) {
+      const { ddId } = _getTreeSearchDomIds(mode);
+      const dd = document.getElementById(ddId);
+      if (!dd) return;
+      const st = _treeSearchState[mode];
+      if (st.matches.length < 2) {
+        dd.style.display = "none";
+        dd.innerHTML = "";
+        return;
+      }
+      dd.innerHTML = st.matches.map((p, idx) => {
+        const meta = [p.doi ? `Đời ${p.doi}` : "", p.can || "", p.vo_chong ? `VC: ${p.vo_chong}` : ""].filter(Boolean).join(" • ");
+        return `
+          <div class="tree-search-dd-item ${idx === st.index ? "active" : ""}" onclick="jumpToTreeSearchMatch('${mode}', ${idx}, true)">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <strong style="color:#1e293b;">#${p.stt} ${escapeHtml(p.ten)}</strong>
+              <span style="font-size:0.75rem; color:#c2410c; font-weight:700;">${idx + 1}/${st.matches.length}</span>
+            </div>
+            ${meta ? `<div style="font-size:0.76rem; color:#64748b;">${escapeHtml(meta)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleTreeSearchDropdown(mode, ev) {
+      if (ev) ev.stopPropagation();
+      const { ddId } = _getTreeSearchDomIds(mode);
+      const dd = document.getElementById(ddId);
+      if (!dd) return;
+      const isHidden = dd.style.display === "none" || !dd.style.display;
+      if (isHidden) {
+        _renderTreeSearchDropdown(mode);
+        dd.style.display = "block";
+      } else {
+        dd.style.display = "none";
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".tree-search-box")) {
+        ["treeSearchDropdown", "vtreeSearchDropdown"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.style.display = "none";
+        });
+      }
+    });
+
+    function _expandAncestorsForMatch(mode, el) {
+      if (!el) return;
+      if (mode === "graph") {
+        let parentLi = el.closest("li");
+        while (parentLi) {
+          parentLi.classList.remove("node-collapsed");
+          const btn = parentLi.querySelector(":scope > .member-card .mc-toggle");
+          if (btn) btn.textContent = "–";
+          parentLi = parentLi.parentElement.closest("li");
+        }
+      } else {
+        let parent = el.parentElement.closest(".vtree-item");
+        while (parent) {
+          parent.classList.remove("collapsed");
+          const pBtn = parent.querySelector(":scope > .vtree-node .vtree-btn-toggle");
+          if (pBtn) {
+            const cText = pBtn.textContent.replace("+", "").replace("–", "").replace("-", "");
+            pBtn.innerHTML = `–<span style="font-size:0.75rem; opacity:0.85; margin-left:4px;">${cText}</span>`;
+          }
+          parent = parent.parentElement.closest(".vtree-item");
+        }
+      }
+    }
+
+    function jumpToTreeSearchMatch(mode, idx, closeDd = false) {
+      const st = _treeSearchState[mode];
+      if (!st.matches.length) return;
+      const total = st.matches.length;
+      const safeIdx = ((idx % total) + total) % total;
+      st.index = safeIdx;
+      const person = st.matches[safeIdx];
+      const { prefix, ddId } = _getTreeSearchDomIds(mode);
+
+      if (mode === "graph") {
+        document.querySelectorAll(".member-card.search-active").forEach(c => c.classList.remove("search-active"));
+        const el = document.getElementById(`${prefix}${person.ma}`);
+        if (el) {
+          _expandAncestorsForMatch("graph", el);
+          el.classList.add("search-active");
+          el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+        }
+      } else {
+        document.querySelectorAll(".vtree-node.search-active").forEach(n => n.classList.remove("search-active"));
+        const item = document.getElementById(`${prefix}${person.ma}`);
+        if (item) {
+          _expandAncestorsForMatch("vertical", item);
+          const nodeDiv = item.querySelector(".vtree-node");
+          if (nodeDiv) {
+            nodeDiv.classList.add("search-active");
+            nodeDiv.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }
+      }
+
+      _renderTreeSearchNav(mode);
+      _renderTreeSearchDropdown(mode);
+      if (closeDd) {
+        const dd = document.getElementById(ddId);
+        if (dd) dd.style.display = "none";
+      }
+    }
+
+    function stepTreeSearchMatch(mode, delta) {
+      const st = _treeSearchState[mode];
+      if (!st.matches.length) return;
+      const nextIdx = st.index < 0 ? 0 : st.index + delta;
+      jumpToTreeSearchMatch(mode, nextIdx, false);
+    }
+
+    function handleTreeSearchKeydown(mode, ev) {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        stepTreeSearchMatch(mode, ev.shiftKey ? -1 : 1);
+      }
+    }
+
     function searchInTree() {
       const q = _normTreeSearch(document.getElementById("treeSearchInput").value);
-      document.querySelectorAll(".member-card").forEach(c => c.classList.remove("highlight"));
+      document.querySelectorAll(".member-card").forEach(c => c.classList.remove("highlight", "search-active"));
 
-      if (!q) return;
+      if (!q) {
+        _treeSearchState.graph = { matches: [], index: -1 };
+        _renderTreeSearchNav("graph");
+        return;
+      }
 
       const sbMap = _buildSpouseBranchSearchMap();
       const matched = people.filter(p => _matchesTreePerson(p, q, sbMap));
       _switchCanIfNeededForMatches(matched, "node-", renderFamilyTree);
 
-      let firstMatch = null;
+      const renderedMatches = [];
       matched.forEach(p => {
         const el = document.getElementById(`node-${p.ma}`);
         if (el) {
-          // Mở rộng tất cả các nhánh cha phía trên
-          let parentLi = el.closest("li");
-          while (parentLi) {
-            parentLi.classList.remove("node-collapsed");
-            const btn = parentLi.querySelector(":scope > .member-card .mc-toggle");
-            if (btn) btn.textContent = "–";
-            parentLi = parentLi.parentElement.closest("li");
-          }
-
+          _expandAncestorsForMatch("graph", el);
           el.classList.add("highlight");
-          if (!firstMatch) firstMatch = el;
+          renderedMatches.push(p);
         }
       });
 
-      if (firstMatch) {
-        firstMatch.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      _treeSearchState.graph = { matches: renderedMatches, index: renderedMatches.length ? 0 : -1 };
+      if (renderedMatches.length) {
+        jumpToTreeSearchMatch("graph", 0, false);
+      } else {
+        _renderTreeSearchNav("graph");
       }
     }
 
@@ -24064,41 +24312,38 @@
       document.querySelectorAll(".vtree-node").forEach(n => {
         n.style.background = "";
         n.style.borderColor = "";
+        n.classList.remove("search-active");
       });
 
-      if (!q) return;
+      if (!q) {
+        _treeSearchState.vertical = { matches: [], index: -1 };
+        _renderTreeSearchNav("vertical");
+        return;
+      }
 
       const sbMap = _buildSpouseBranchSearchMap();
       const matched = people.filter(p => _matchesTreePerson(p, q, sbMap));
       _switchCanIfNeededForMatches(matched, "vnode-", renderVerticalTree);
 
-      let firstMatch = null;
+      const renderedMatches = [];
       matched.forEach(p => {
         const item = document.getElementById(`vnode-${p.ma}`);
         if (item) {
-          // Mở các nhánh cha
-          let parent = item.parentElement.closest(".vtree-item");
-          while (parent) {
-            parent.classList.remove("collapsed");
-            const pBtn = parent.querySelector(":scope > .vtree-node .vtree-btn-toggle");
-            if (pBtn) {
-              const cText = pBtn.textContent.replace("+", "").replace("–", "").replace("-", "");
-              pBtn.innerHTML = `–<span style="font-size:0.75rem; opacity:0.85; margin-left:4px;">${cText}</span>`;
-            }
-            parent = parent.parentElement.closest(".vtree-item");
-          }
-
+          _expandAncestorsForMatch("vertical", item);
           const nodeDiv = item.querySelector(".vtree-node");
           if (nodeDiv) {
             nodeDiv.style.background = "#fff7ed";
             nodeDiv.style.borderColor = "#f97316";
-            if (!firstMatch) firstMatch = nodeDiv;
+            renderedMatches.push(p);
           }
         }
       });
 
-      if (firstMatch) {
-        firstMatch.scrollIntoView({ behavior: "smooth", block: "center" });
+      _treeSearchState.vertical = { matches: renderedMatches, index: renderedMatches.length ? 0 : -1 };
+      if (renderedMatches.length) {
+        jumpToTreeSearchMatch("vertical", 0, false);
+      } else {
+        _renderTreeSearchNav("vertical");
       }
     }
 
