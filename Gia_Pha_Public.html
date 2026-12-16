@@ -22954,14 +22954,14 @@
       return jdToDate(getNewMoonDay(k + off, timeZone) + lunarDay - 1);
     }
 
-    function renderUpcomingDeaths() {
+    function renderUpcomingDeaths(pool = deathDays) {
       const box = document.getElementById("upcomingDeathBanner");
       if (!box) return;
       const now = new Date();
       const todayJd = jdFromDate(now.getDate(), now.getMonth() + 1, now.getFullYear());
       const [lDay, lMonth, lYear] = convertSolar2Lunar(now.getDate(), now.getMonth() + 1, now.getFullYear(), 7);
       const upcoming = [];
-      deathDays.forEach(it => {
+      (Array.isArray(pool) ? pool : deathDays).forEach(it => {
         const dNum = parseInt(String(it.ngay || "").replace(/\D/g, ""), 10);
         const mNum = parseInt(it.thang, 10);
         if (!dNum || !mNum) return;
@@ -23018,7 +23018,6 @@
 
     // RENDER LỊCH KỴ GIỖ
     function renderCalendar() {
-      renderUpcomingDeaths();
       const grid = document.getElementById("calendarGrid");
       grid.innerHTML = "";
 
@@ -23075,6 +23074,7 @@
       const doiFilter = document.getElementById("calDoiFilter")?.value || "ALL";
 
       const allPool = [...deathDays, ...extraSpouseDeaths];
+      renderUpcomingDeaths(allPool);
       const matchesCal = (it) => {
         if (mFilter !== "ALL" && String(it.thang) !== mFilter) return false;
         const canStr = String(it.can || "");
