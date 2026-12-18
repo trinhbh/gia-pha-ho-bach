@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bản Chụp Gốc Cuốn Gia Phả Họ Bạch (77 Trang)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f1f5f9; color: #1e293b; }
+    .topbar {
+      position: sticky; top: 0; z-index: 100; background: #0f172a; color: #f8fafc;
+      padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    }
+    .topbar h1 { margin: 0; font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .btn {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px;
+      padding: 6px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { background: #334155; }
+    .btn.active { background: #b45309; border-color: #d97706; }
+    select {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px;
+      padding: 6px 10px; font-size: 0.85rem;
+    }
+    .container { max-width: 1100px; margin: 16px auto; padding: 0 12px 40px; }
+    .single-wrap { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; text-align: center; }
+    .single-img-box { overflow: auto; max-height: 82vh; background: #0f172a; border-radius: 8px; padding: 10px; }
+    .single-img-box img { max-width: 100%; height: auto; transition: width 0.15s ease; border-radius: 4px; }
+    .page-card {
+      background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 18px;
+      box-shadow: 0 2px 6px rgba(15,23,42,0.06);
+    }
+    .page-card-head {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+      padding-bottom: 6px; border-bottom: 1px dashed #e2e8f0; font-size: 0.9rem; font-weight: 700; color: #92400e;
+    }
+    .page-card img { width: 100%; height: auto; display: block; border-radius: 6px; background: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>📜 Bản Chụp Gốc Cuốn Gia Phả Họ Bạch (77 Trang)</h1>
+    <div class="controls">
+      <button class="btn active" id="btnModeSingle" onclick="setMode('single')">📖 Từng trang</button>
+      <button class="btn" id="btnModeAll" onclick="setMode('all')">📜 Cuộn tất cả (77)</button>
+      <button class="btn" onclick="stepPage(-1)">◀ Trước</button>
+      <select id="pageSelect" onchange="goToPage(parseInt(this.value, 10))"></select>
+      <button class="btn" onclick="stepPage(1)">Tiếp ▶</button>
+      <button class="btn" id="btnZoomIn" onclick="zoomSingle(1.2)">🔍+</button>
+      <button class="btn" id="btnZoomOut" onclick="zoomSingle(0.85)">🔍-</button>
+      <button class="btn" id="btnZoomReset" onclick="zoomSingle(0)">100%</button>
+      <a class="btn" href="/viewer">← Về Gia Phả</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div id="singleView" class="single-wrap">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <strong id="singleTitle" style="color:#92400e;">Trang 1 / 77</strong>
+        <a id="singleDownload" href="#" target="_blank" class="btn" style="background:#0369a1; border-color:#0284c7;">⬇️ Mở / Tải ảnh gốc</a>
+      </div>
+      <div class="single-img-box">
+        <img id="singleImg" src="" alt="Trang bản gốc">
+      </div>
+    </div>
+    <div id="allView" style="display:none;"></div>
+  </div>
+
+  <script>
+    const ORIGINAL_FILES = [
+      "IMG_20261106_081431.jpg","IMG_20261106_081445.jpg","IMG_20261106_081451.jpg","IMG_20261106_081500.jpg","IMG_20261106_081505.jpg",
+      "IMG_20261106_081510.jpg","IMG_20261106_081514.jpg","IMG_20261106_081520.jpg","IMG_20261106_081525.jpg","IMG_20261106_081530.jpg",
+      "IMG_20261106_081540.jpg","IMG_20261106_081545.jpg","IMG_20261106_081550.jpg","IMG_20261106_081554.jpg","IMG_20261106_081602.jpg",
+      "IMG_20261106_081619.jpg","IMG_20261106_081626.jpg","IMG_20261106_081631.jpg","IMG_20261106_081646.jpg","IMG_20261106_081653.jpg",
+      "IMG_20261106_081702.jpg","IMG_20261106_081709.jpg","IMG_20261106_081714.jpg","IMG_20261106_081720.jpg","IMG_20261106_081724.jpg",
+      "IMG_20261106_081729.jpg","IMG_20261106_081734.jpg","IMG_20261106_081739.jpg","IMG_20261106_081745.jpg","IMG_20261106_081751.jpg",
+      "IMG_20261106_081758.jpg","IMG_20261106_081804.jpg","IMG_20261106_081818.jpg","IMG_20261106_081823.jpg","IMG_20261106_081828.jpg",
+      "IMG_20261106_081845.jpg","IMG_20261106_081849.jpg","IMG_20261106_081855.jpg","IMG_20261106_081859.jpg","IMG_20261106_081906.jpg",
+      "IMG_20261106_081910.jpg","IMG_20261106_081920.jpg","IMG_20261106_081926.jpg","IMG_20261106_081933.jpg","IMG_20261106_081938.jpg",
+      "IMG_20261106_081947.jpg","IMG_20261106_082000.jpg","IMG_20261106_082012.jpg","IMG_20261106_082017.jpg","IMG_20261106_082023.jpg",
+      "IMG_20261106_082029.jpg","IMG_20261106_082034.jpg","IMG_20261106_082039.jpg","IMG_20261106_082044.jpg","IMG_20261106_082054.jpg",
+      "IMG_20261106_082102.jpg","IMG_20261106_082108.jpg","IMG_20261106_082119.jpg","IMG_20261106_082131.jpg","IMG_20261106_082416.jpg",
+      "IMG_20261106_082425.jpg","IMG_20261106_082430.jpg","IMG_20261106_082435.jpg","IMG_20261106_082439.jpg","IMG_20261106_082444.jpg",
+      "IMG_20261106_082449.jpg","IMG_20261106_082453.jpg","IMG_20261106_082458.jpg","IMG_20261106_082509.jpg","IMG_20261106_082513.jpg",
+      "IMG_20261106_082518.jpg","IMG_20261106_082523.jpg","IMG_20261106_082538.jpg","IMG_20261106_082545.jpg","IMG_20261106_082552.jpg",
+      "IMG_20261106_082557.jpg","IMG_20261106_082605.jpg"
+    ];
+
+    let curIndex = 0;
+    let curZoom = 100;
+    let curMode = "single";
+    let allRendered = false;
+
+    function init() {
+      const sel = document.getElementById("pageSelect");
+      sel.innerHTML = ORIGINAL_FILES.map((f, i) => `<option value="${i}">Trang ${String(i + 1).padStart(2, "0")} / ${ORIGINAL_FILES.length}</option>`).join("");
+      const params = new URLSearchParams(window.location.search);
+      const p = parseInt(params.get("page") || "1", 10);
+      if (p >= 1 && p <= ORIGINAL_FILES.length) curIndex = p - 1;
+      if (params.get("mode") === "all") setMode("all");
+      else goToPage(curIndex);
+    }
+
+    function goToPage(idx) {
+      const total = ORIGINAL_FILES.length;
+      curIndex = ((idx % total) + total) % total;
+      document.getElementById("pageSelect").value = String(curIndex);
+      if (curMode === "all") {
+        const card = document.getElementById("orig-page-" + (curIndex + 1));
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      const fname = ORIGINAL_FILES[curIndex];
+      const url = "ban_goc/" + fname;
+      document.getElementById("singleTitle").textContent = `Trang ${String(curIndex + 1).padStart(2, "0")} / ${total} (${fname})`;
+      document.getElementById("singleDownload").href = url;
+      document.getElementById("singleImg").src = url;
+    }
+
+    function stepPage(delta) {
+      goToPage(curIndex + delta);
+    }
+
+    function zoomSingle(factor) {
+      const img = document.getElementById("singleImg");
+      if (factor === 0) {
+        curZoom = 100;
+        img.style.width = "";
+        img.style.maxWidth = "100%";
+      } else {
+        curZoom = Math.min(300, Math.max(40, Math.round(curZoom * factor)));
+        img.style.maxWidth = "none";
+        img.style.width = curZoom + "%";
+      }
+    }
+
+    function setMode(mode) {
+      curMode = mode;
+      document.getElementById("btnModeSingle").classList.toggle("active", mode === "single");
+      document.getElementById("btnModeAll").classList.toggle("active", mode === "all");
+      document.getElementById("singleView").style.display = mode === "single" ? "block" : "none";
+      document.getElementById("allView").style.display = mode === "all" ? "block" : "none";
+      if (mode === "all" && !allRendered) {
+        allRendered = true;
+        document.getElementById("allView").innerHTML = ORIGINAL_FILES.map((f, i) => `
+          <div class="page-card" id="orig-page-${i + 1}">
+            <div class="page-card-head">
+              <span>Trang ${String(i + 1).padStart(2, "0")} / ${ORIGINAL_FILES.length} (${f})</span>
+              <a href="ban_goc/${f}" target="_blank" style="color:#0284c7; text-decoration:none; font-size:0.82rem;">⬇️ Tải ảnh gốc</a>
+            </div>
+            <img src="ban_goc/${f}" loading="lazy" alt="Trang ${i + 1}">
+          </div>
+        `).join("");
+      } else if (mode === "single") {
+        goToPage(curIndex);
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (curMode !== "single") return;
+      if (e.key === "ArrowLeft") stepPage(-1);
+      if (e.key === "ArrowRight") stepPage(1);
+    });
+
+    init();
+  </script>
+</body>
+</html>

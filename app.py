@@ -10,6 +10,7 @@ import os
 from typing import Optional, Union
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import genealogy_service as svc
@@ -19,6 +20,9 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ADMIN_TEMPLATE_PATH = os.path.join(BASE_DIR, "templates", "admin.html")
 
 app = FastAPI(title="Quản Trị Gia Phả Họ Bạch", version="3.0.0")
+BAN_GOC_DIR = os.path.join(BASE_DIR, "ban_goc")
+if os.path.isdir(BAN_GOC_DIR):
+    app.mount("/ban_goc", StaticFiles(directory=BAN_GOC_DIR), name="ban_goc")
 
 
 class PersonPayload(BaseModel):
@@ -258,6 +262,17 @@ def serve_public_preview(request: Request, hide_private: bool = Query(False)):
         return _unauthorized_viewer_page()
     result = svc.export_public_html(output_path=svc.PUBLIC_HTML_PATH, hide_private=hide_private, write_to_disk=False)
     return HTMLResponse(content=result["html_content"])
+
+
+@app.get("/ban-goc", response_class=HTMLResponse)
+def serve_ban_goc(request: Request):
+    if not _get_current_user(request):
+        return _unauthorized_viewer_page()
+    ban_goc_html = os.path.join(BASE_DIR, "Gia_Pha_Ban_Goc.html")
+    if not os.path.isfile(ban_goc_html):
+        raise HTTPException(status_code=404, detail="Không tìm thấy Gia_Pha_Ban_Goc.html")
+    with open(ban_goc_html, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read(), headers={"Cache-Control": "no-store"})
 
 
 def _legal_page_html(title: str, body_html: str) -> HTMLResponse:

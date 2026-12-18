@@ -1741,6 +1741,7 @@
       <button class="tab-btn" onclick="switchTab('tab-stats')">📊 Thống Kê Dòng Tộc</button>
       <button class="tab-btn" onclick="switchTab('tab-map')">🗺️ Bản đồ Mộ phần</button>
       <button class="tab-btn" onclick="switchTab('tab-history')">📖 Lời Tựa & Hiệu Đính</button>
+      <button class="tab-btn" onclick="switchTab('tab-original')">📜 Ảnh Bản Gốc (77)</button>
     </div>
   </div>
 
@@ -2285,7 +2286,47 @@
         <div id="qualityStatsWrap" class="stats-two-col"></div>
       </div>
     </div>
+
+    <!-- TAB 6: ẢNH BẢN GỐC CUỐN GIA PHẢ (77 TRANG) -->
+    <div id="tab-original" class="tab-content">
+      <div class="card">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <h2>📜 Ảnh Chụp Bản Gốc Cuốn Gia Phả (77 Trang)</h2>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <select id="origPageJump" class="search-input" style="width:auto; min-width:140px; padding:6px 10px;" onchange="if(this.value!==''){ openOriginalBookModal(parseInt(this.value,10)); }">
+              <option value="">-- Nhảy tới trang --</option>
+            </select>
+            <button type="button" class="btn-tree-tool" onclick="openOriginalFullHtml()">📖 Mở bản xem toàn bộ 77 trang</button>
+          </div>
+        </div>
+        <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:14px;">
+          Ảnh chụp nguyên bản cuốn gia phả (77 trang, sắp xếp theo thứ tự). Bấm vào trang bất kỳ để phóng to, lật trang ◀ / ▶ hoặc tải ảnh gốc.
+        </p>
+        <div id="originalBookGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap:12px;"></div>
+      </div>
+    </div>
   </main>
+
+  <!-- MODAL XEM PHÓNG TO ẢNH BẢN GỐC -->
+  <div id="originalBookModal" class="modal" style="z-index: 1080;" onclick="if(event.target===this) closeOriginalBookModal()">
+    <div class="modal-content modal-content-wide" style="max-width: 1050px;" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeOriginalBookModal()" title="Đóng">&times;</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:2px solid var(--primary-light); padding-bottom:10px; margin-bottom:12px; padding-right:28px;">
+        <h3 id="origModalTitle" style="margin:0; color:var(--secondary);">Trang 01 / 77</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <button type="button" class="btn-tree-tool" onclick="stepOriginalBookPage(-1)">◀ Trước</button>
+          <button type="button" class="btn-tree-tool" onclick="stepOriginalBookPage(1)">Tiếp ▶</button>
+          <button type="button" class="btn-tree-tool" onclick="zoomOriginalBook(1.2)">🔍 +</button>
+          <button type="button" class="btn-tree-tool" onclick="zoomOriginalBook(0.85)">🔍 -</button>
+          <button type="button" class="btn-tree-tool" onclick="zoomOriginalBook(0)">100%</button>
+          <a id="origModalDownload" href="#" target="_blank" class="btn-tree-tool" style="text-decoration:none; background:#eff6ff; color:var(--primary);">⬇️ Ảnh gốc</a>
+        </div>
+      </div>
+      <div style="max-height:76vh; overflow:auto; background:#0f172a; border-radius:8px; padding:10px; text-align:center;">
+        <img id="origModalImg" src="" alt="Ảnh bản gốc" style="max-width:100%; height:auto; border-radius:4px; transition:width 0.15s ease;">
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL DANH SÁCH CHI TIẾT THỐNG KÊ -->
   <div id="statsDetailModal" class="modal" style="z-index: 1050;" onclick="closeStatsDetailModal(event)">
@@ -22943,8 +22984,108 @@
         setTimeout(() => initTombMap(), 80);
       } else if (tabId === "tab-kinship") {
         initKinshipSelectors();
+      } else if (tabId === "tab-original") {
+        initOriginalBookTab();
       }
     }
+
+    const ORIGINAL_BOOK_FILES = [
+      "IMG_20261106_081431.jpg","IMG_20261106_081445.jpg","IMG_20261106_081451.jpg","IMG_20261106_081500.jpg","IMG_20261106_081505.jpg",
+      "IMG_20261106_081510.jpg","IMG_20261106_081514.jpg","IMG_20261106_081520.jpg","IMG_20261106_081525.jpg","IMG_20261106_081530.jpg",
+      "IMG_20261106_081540.jpg","IMG_20261106_081545.jpg","IMG_20261106_081550.jpg","IMG_20261106_081554.jpg","IMG_20261106_081602.jpg",
+      "IMG_20261106_081619.jpg","IMG_20261106_081626.jpg","IMG_20261106_081631.jpg","IMG_20261106_081646.jpg","IMG_20261106_081653.jpg",
+      "IMG_20261106_081702.jpg","IMG_20261106_081709.jpg","IMG_20261106_081714.jpg","IMG_20261106_081720.jpg","IMG_20261106_081724.jpg",
+      "IMG_20261106_081729.jpg","IMG_20261106_081734.jpg","IMG_20261106_081739.jpg","IMG_20261106_081745.jpg","IMG_20261106_081751.jpg",
+      "IMG_20261106_081758.jpg","IMG_20261106_081804.jpg","IMG_20261106_081818.jpg","IMG_20261106_081823.jpg","IMG_20261106_081828.jpg",
+      "IMG_20261106_081845.jpg","IMG_20261106_081849.jpg","IMG_20261106_081855.jpg","IMG_20261106_081859.jpg","IMG_20261106_081906.jpg",
+      "IMG_20261106_081910.jpg","IMG_20261106_081920.jpg","IMG_20261106_081926.jpg","IMG_20261106_081933.jpg","IMG_20261106_081938.jpg",
+      "IMG_20261106_081947.jpg","IMG_20261106_082000.jpg","IMG_20261106_082012.jpg","IMG_20261106_082017.jpg","IMG_20261106_082023.jpg",
+      "IMG_20261106_082029.jpg","IMG_20261106_082034.jpg","IMG_20261106_082039.jpg","IMG_20261106_082044.jpg","IMG_20261106_082054.jpg",
+      "IMG_20261106_082102.jpg","IMG_20261106_082108.jpg","IMG_20261106_082119.jpg","IMG_20261106_082131.jpg","IMG_20261106_082416.jpg",
+      "IMG_20261106_082425.jpg","IMG_20261106_082430.jpg","IMG_20261106_082435.jpg","IMG_20261106_082439.jpg","IMG_20261106_082444.jpg",
+      "IMG_20261106_082449.jpg","IMG_20261106_082453.jpg","IMG_20261106_082458.jpg","IMG_20261106_082509.jpg","IMG_20261106_082513.jpg",
+      "IMG_20261106_082518.jpg","IMG_20261106_082523.jpg","IMG_20261106_082538.jpg","IMG_20261106_082545.jpg","IMG_20261106_082552.jpg",
+      "IMG_20261106_082557.jpg","IMG_20261106_082605.jpg"
+    ];
+    let _origBookRendered = false;
+    let _origBookIdx = 0;
+    let _origBookZoom = 100;
+
+    function initOriginalBookTab() {
+      if (_origBookRendered) return;
+      _origBookRendered = true;
+      const jumpSel = document.getElementById("origPageJump");
+      if (jumpSel) {
+        jumpSel.innerHTML = `<option value="">-- Nhảy tới trang --</option>` + ORIGINAL_BOOK_FILES.map((f, i) => `<option value="${i}">Trang ${String(i + 1).padStart(2, "0")} / ${ORIGINAL_BOOK_FILES.length}</option>`).join("");
+      }
+      const grid = document.getElementById("originalBookGrid");
+      if (grid) {
+        grid.innerHTML = ORIGINAL_BOOK_FILES.map((f, i) => `
+          <div onclick="openOriginalBookModal(${i})" style="cursor:pointer; background:#fff; border:1px solid var(--border); border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.06); transition:transform 0.15s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
+            <div style="aspect-ratio:3/4; background:#e2e8f0; overflow:hidden;">
+              <img src="ban_goc/${f}" loading="lazy" alt="Trang ${i + 1}" style="width:100%; height:100%; object-fit:cover; display:block;">
+            </div>
+            <div style="padding:8px 10px; display:flex; justify-content:space-between; align-items:center; font-size:0.82rem;">
+              <strong style="color:var(--secondary);">Trang ${String(i + 1).padStart(2, "0")}</strong>
+              <span style="color:var(--text-muted); font-size:0.74rem;">🔍 Xem</span>
+            </div>
+          </div>
+        `).join("");
+      }
+    }
+
+    function openOriginalFullHtml() {
+      const targetUrl = window.location.protocol === "file:" ? "Gia_Pha_Ban_Goc.html?mode=all" : "/ban-goc?mode=all";
+      window.open(targetUrl, "_blank");
+    }
+
+    function openOriginalBookModal(idx) {
+      const total = ORIGINAL_BOOK_FILES.length;
+      _origBookIdx = ((idx % total) + total) % total;
+      const fname = ORIGINAL_BOOK_FILES[_origBookIdx];
+      const url = "ban_goc/" + fname;
+      document.getElementById("origModalTitle").textContent = `Trang ${String(_origBookIdx + 1).padStart(2, "0")} / ${total} (${fname})`;
+      document.getElementById("origModalDownload").href = url;
+      const img = document.getElementById("origModalImg");
+      _origBookZoom = 100;
+      img.style.width = "";
+      img.style.maxWidth = "100%";
+      img.src = url;
+      const jumpSel = document.getElementById("origPageJump");
+      if (jumpSel) jumpSel.value = String(_origBookIdx);
+      document.getElementById("originalBookModal").style.display = "flex";
+    }
+
+    function closeOriginalBookModal() {
+      const modal = document.getElementById("originalBookModal");
+      if (modal) modal.style.display = "none";
+    }
+
+    function stepOriginalBookPage(delta) {
+      openOriginalBookModal(_origBookIdx + delta);
+    }
+
+    function zoomOriginalBook(factor) {
+      const img = document.getElementById("origModalImg");
+      if (!img) return;
+      if (factor === 0) {
+        _origBookZoom = 100;
+        img.style.width = "";
+        img.style.maxWidth = "100%";
+      } else {
+        _origBookZoom = Math.min(300, Math.max(40, Math.round(_origBookZoom * factor)));
+        img.style.maxWidth = "none";
+        img.style.width = _origBookZoom + "%";
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const modal = document.getElementById("originalBookModal");
+      if (!modal || modal.style.display !== "flex") return;
+      if (e.key === "ArrowLeft") stepOriginalBookPage(-1);
+      if (e.key === "ArrowRight") stepOriginalBookPage(1);
+      if (e.key === "Escape") closeOriginalBookModal();
+    });
 
     // THUẬT TOÁN QUY ĐỔI ÂM - DƯƠNG LỊCH VIỆT NAM (HỒ NGỌC ĐỨC, UTC+7)
     const VN_PI = Math.PI;
