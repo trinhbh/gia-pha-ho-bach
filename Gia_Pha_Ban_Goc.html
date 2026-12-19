@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bản Chụp Gốc Cuốn Gia Phả Họ Bạch (77 Trang)</title>
+  <title>Bản Chụp Gốc & Văn Bản OCR Cuốn Gia Phả Họ Bạch (77 Trang)</title>
+  <script src="ban_goc/gia_pha_ocr.js"></script>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f1f5f9; color: #1e293b; }
@@ -24,16 +25,48 @@
       background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px;
       padding: 6px 10px; font-size: 0.85rem;
     }
-    .container { max-width: 1100px; margin: 16px auto; padding: 0 12px 40px; }
+    .container { max-width: 1360px; margin: 16px auto; padding: 0 12px 40px; }
+    .search-input {
+      background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 6px;
+      padding: 6px 10px; font-size: 0.85rem; width: 220px; max-width: 60vw;
+    }
+    .search-input::placeholder { color: #94a3b8; }
+    .split-grid {
+      display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: stretch;
+    }
+    .split-grid.view-image, .split-grid.view-text { grid-template-columns: 1fr; }
+    @media (max-width: 860px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
     .single-wrap { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; text-align: center; }
-    .single-img-box { overflow: auto; max-height: 82vh; background: #0f172a; border-radius: 8px; padding: 10px; }
+    .single-img-box { overflow: auto; max-height: 78vh; background: #0f172a; border-radius: 8px; padding: 10px; }
     .single-img-box img { max-width: 100%; height: auto; transition: width 0.15s ease; border-radius: 4px; }
+    .ocr-box {
+      display: flex; flex-direction: column; text-align: left;
+      background: #fffdf7; border: 1px solid #e2d9c5; border-radius: 8px; overflow: hidden;
+      max-height: 78vh;
+    }
+    .ocr-box-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 12px; background: #f8f4ea; border-bottom: 1px solid #e2d9c5;
+      font-size: 0.85rem; color: #92400e; font-weight: 700;
+    }
+    .ocr-box-body {
+      padding: 14px; overflow: auto; flex: 1; font-size: 0.95rem; line-height: 1.68;
+      color: #1e293b; white-space: pre-wrap;
+    }
+    .btn-copy {
+      background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 5px;
+      padding: 4px 10px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-copy:hover { background: #f1f5f9; }
+    .ocr-mark { background: #fde047; color: #713f12; padding: 0 2px; border-radius: 2px; font-weight: 700; }
     .page-card {
       background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 18px;
       box-shadow: 0 2px 6px rgba(15,23,42,0.06);
     }
     .page-card-head {
-      display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;
       padding-bottom: 6px; border-bottom: 1px dashed #e2e8f0; font-size: 0.9rem; font-weight: 700; color: #92400e;
     }
     .page-card img { width: 100%; height: auto; display: block; border-radius: 6px; background: #e2e8f0; }
@@ -41,10 +74,15 @@
 </head>
 <body>
   <div class="topbar">
-    <h1>📜 Bản Chụp Gốc Cuốn Gia Phả Họ Bạch (77 Trang)</h1>
+    <h1>📜 Bản Gốc & Văn Bản OCR Gia Phả Họ Bạch (77 Trang)</h1>
     <div class="controls">
+      <input type="text" id="searchInput" class="search-input" placeholder="🔍 Tìm tên, năm, ngày giỗ..." oninput="onSearchInput()">
+      <span id="searchCount" style="font-size:0.8rem; color:#fde047;"></span>
       <button class="btn active" id="btnModeSingle" onclick="setMode('single')">📖 Từng trang</button>
       <button class="btn" id="btnModeAll" onclick="setMode('all')">📜 Cuộn tất cả (77)</button>
+      <button class="btn active" id="btnViewSplit" onclick="setViewMode('split')">🔀 Song song</button>
+      <button class="btn" id="btnViewImage" onclick="setViewMode('image')">🖼️ Chỉ ảnh</button>
+      <button class="btn" id="btnViewText" onclick="setViewMode('text')">📝 Chỉ chữ</button>
       <button class="btn" onclick="stepPage(-1)">◀ Trước</button>
       <select id="pageSelect" onchange="goToPage(parseInt(this.value, 10))"></select>
       <button class="btn" onclick="stepPage(1)">Tiếp ▶</button>
@@ -61,8 +99,17 @@
         <strong id="singleTitle" style="color:#92400e;">Trang 1 / 77</strong>
         <a id="singleDownload" href="#" target="_blank" class="btn" style="background:#0369a1; border-color:#0284c7;">⬇️ Mở / Tải ảnh gốc</a>
       </div>
-      <div class="single-img-box">
-        <img id="singleImg" src="" alt="Trang bản gốc">
+      <div id="singleSplit" class="split-grid">
+        <div id="singleImgBox" class="single-img-box">
+          <img id="singleImg" src="" alt="Trang bản gốc">
+        </div>
+        <div id="singleOcrBox" class="ocr-box">
+          <div class="ocr-box-head">
+            <span>📝 Văn bản OCR đối chiếu</span>
+            <button type="button" id="singleCopyBtn" class="btn-copy" onclick="copyTextByIndex(curIndex, this)">📋 Copy chữ</button>
+          </div>
+          <div id="singleOcrBody" class="ocr-box-body"></div>
+        </div>
       </div>
     </div>
     <div id="allView" style="display:none;"></div>
@@ -91,7 +138,81 @@
     let curIndex = 0;
     let curZoom = 100;
     let curMode = "single";
+    let curViewMode = "split";
+    let curQuery = "";
     let allRendered = false;
+
+    function normText(s) {
+      return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function getOcrText(fname) {
+      return (window.ORIGINAL_BOOK_OCR && window.ORIGINAL_BOOK_OCR[fname]) || "";
+    }
+
+    function highlightOcr(rawText, query) {
+      const text = String(rawText || "");
+      const qNorm = normText(query);
+      if (!qNorm) return escapeHtml(text);
+      const words = qNorm.split(/\s+/).filter(Boolean);
+      if (!words.length) return escapeHtml(text);
+      let norm = "";
+      const idxMap = [];
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+        for (let k = 0; k < ch.length; k++) {
+          norm += ch[k];
+          idxMap.push(i);
+        }
+      }
+      const ranges = [];
+      const fullPos = norm.indexOf(qNorm);
+      if (fullPos !== -1) {
+        let pos = 0;
+        while ((pos = norm.indexOf(qNorm, pos)) !== -1) {
+          ranges.push([idxMap[pos], idxMap[pos + qNorm.length - 1] + 1]);
+          pos += qNorm.length;
+        }
+      } else {
+        for (const w of words) {
+          let pos = 0;
+          while ((pos = norm.indexOf(w, pos)) !== -1) {
+            ranges.push([idxMap[pos], idxMap[pos + w.length - 1] + 1]);
+            pos += w.length;
+          }
+        }
+      }
+      if (!ranges.length) return escapeHtml(text);
+      ranges.sort((a, b) => a[0] - b[0]);
+      const merged = [ranges[0]];
+      for (let i = 1; i < ranges.length; i++) {
+        const prev = merged[merged.length - 1];
+        if (ranges[i][0] <= prev[1]) prev[1] = Math.max(prev[1], ranges[i][1]);
+        else merged.push(ranges[i]);
+      }
+      let out = "", cursor = 0;
+      for (const [s, e] of merged) {
+        out += escapeHtml(text.slice(cursor, s)) + `<mark class="ocr-mark">${escapeHtml(text.slice(s, e))}</mark>`;
+        cursor = e;
+      }
+      return out + escapeHtml(text.slice(cursor));
+    }
+
+    function getMatchedIndices() {
+      const qNorm = normText(curQuery);
+      const words = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+      if (!words.length) return ORIGINAL_FILES.map((_, i) => i);
+      const res = [];
+      ORIGINAL_FILES.forEach((f, i) => {
+        const norm = normText(getOcrText(f));
+        if (norm.includes(qNorm) || words.every(w => norm.includes(w))) res.push(i);
+      });
+      return res;
+    }
 
     function init() {
       const sel = document.getElementById("pageSelect");
@@ -99,8 +220,68 @@
       const params = new URLSearchParams(window.location.search);
       const p = parseInt(params.get("page") || "1", 10);
       if (p >= 1 && p <= ORIGINAL_FILES.length) curIndex = p - 1;
+      setViewMode(curViewMode);
       if (params.get("mode") === "all") setMode("all");
       else goToPage(curIndex);
+    }
+
+    function onSearchInput() {
+      curQuery = document.getElementById("searchInput").value || "";
+      const matched = getMatchedIndices();
+      const countEl = document.getElementById("searchCount");
+      countEl.textContent = curQuery.trim() ? `${matched.length}/${ORIGINAL_FILES.length} trang` : "";
+      if (curMode === "all") {
+        allRendered = false;
+        renderAllView();
+      } else {
+        if (curQuery.trim() && matched.length && !matched.includes(curIndex)) {
+          goToPage(matched[0]);
+        } else {
+          goToPage(curIndex);
+        }
+      }
+    }
+
+    function setViewMode(vMode) {
+      curViewMode = vMode || "split";
+      document.getElementById("btnViewSplit").classList.toggle("active", curViewMode === "split");
+      document.getElementById("btnViewImage").classList.toggle("active", curViewMode === "image");
+      document.getElementById("btnViewText").classList.toggle("active", curViewMode === "text");
+      const split = document.getElementById("singleSplit");
+      split.classList.remove("view-image", "view-text");
+      if (curViewMode === "image") split.classList.add("view-image");
+      if (curViewMode === "text") split.classList.add("view-text");
+      document.getElementById("singleImgBox").style.display = curViewMode === "text" ? "none" : "block";
+      document.getElementById("singleOcrBox").style.display = curViewMode === "image" ? "none" : "flex";
+      ["btnZoomIn", "btnZoomOut", "btnZoomReset"].forEach(id => {
+        document.getElementById(id).style.display = curViewMode === "text" ? "none" : "inline-block";
+      });
+      if (curMode === "all") {
+        allRendered = false;
+        renderAllView();
+      }
+    }
+
+    function copyTextByIndex(idx, btnEl) {
+      const fname = ORIGINAL_FILES[idx];
+      const text = getOcrText(fname);
+      if (!text) return;
+      const done = () => {
+        if (!btnEl) return;
+        const old = btnEl.textContent;
+        btnEl.textContent = "✓ Đã copy";
+        setTimeout(() => { btnEl.textContent = old; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {});
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); done(); } catch (_) {}
+        document.body.removeChild(ta);
+      }
     }
 
     function goToPage(idx) {
@@ -117,6 +298,12 @@
       document.getElementById("singleTitle").textContent = `Trang ${String(curIndex + 1).padStart(2, "0")} / ${total} (${fname})`;
       document.getElementById("singleDownload").href = url;
       document.getElementById("singleImg").src = url;
+      const rawText = getOcrText(fname);
+      const ocrBody = document.getElementById("singleOcrBody");
+      ocrBody.innerHTML = rawText
+        ? highlightOcr(rawText, curQuery)
+        : `<span style="color:#64748b; font-style:italic;">Chưa có dữ liệu văn bản OCR cho trang này.</span>`;
+      ocrBody.scrollTop = 0;
     }
 
     function stepPage(delta) {
@@ -136,6 +323,40 @@
       }
     }
 
+    function renderAllView() {
+      const container = document.getElementById("allView");
+      const matched = getMatchedIndices();
+      if (!matched.length) {
+        container.innerHTML = `<div class="page-card" style="text-align:center; padding:32px; color:#64748b;">Không tìm thấy trang nào khớp với "${escapeHtml(curQuery)}".</div>`;
+        allRendered = true;
+        return;
+      }
+      const splitClass = curViewMode === "image" ? "split-grid view-image" : (curViewMode === "text" ? "split-grid view-text" : "split-grid");
+      container.innerHTML = matched.map(i => {
+        const f = ORIGINAL_FILES[i];
+        const rawText = getOcrText(f);
+        const imgHtml = curViewMode === "text" ? "" : `<img src="ban_goc/${f}" loading="lazy" alt="Trang ${i + 1}">`;
+        const ocrHtml = curViewMode === "image" ? "" : `
+          <div class="ocr-box" style="max-height:none;">
+            <div class="ocr-box-head">
+              <span>📝 Văn bản OCR</span>
+              <button type="button" class="btn-copy" onclick="copyTextByIndex(${i}, this)">📋 Copy chữ</button>
+            </div>
+            <div class="ocr-box-body">${rawText ? highlightOcr(rawText, curQuery) : '<span style="color:#64748b; font-style:italic;">Chưa có dữ liệu văn bản OCR.</span>'}</div>
+          </div>`;
+        return `
+          <div class="page-card" id="orig-page-${i + 1}">
+            <div class="page-card-head">
+              <span>Trang ${String(i + 1).padStart(2, "0")} / ${ORIGINAL_FILES.length} (${f})</span>
+              <a href="ban_goc/${f}" target="_blank" style="color:#0284c7; text-decoration:none; font-size:0.82rem;">⬇️ Tải ảnh gốc</a>
+            </div>
+            <div class="${splitClass}">${imgHtml}${ocrHtml}</div>
+          </div>
+        `;
+      }).join("");
+      allRendered = true;
+    }
+
     function setMode(mode) {
       curMode = mode;
       document.getElementById("btnModeSingle").classList.toggle("active", mode === "single");
@@ -143,16 +364,7 @@
       document.getElementById("singleView").style.display = mode === "single" ? "block" : "none";
       document.getElementById("allView").style.display = mode === "all" ? "block" : "none";
       if (mode === "all" && !allRendered) {
-        allRendered = true;
-        document.getElementById("allView").innerHTML = ORIGINAL_FILES.map((f, i) => `
-          <div class="page-card" id="orig-page-${i + 1}">
-            <div class="page-card-head">
-              <span>Trang ${String(i + 1).padStart(2, "0")} / ${ORIGINAL_FILES.length} (${f})</span>
-              <a href="ban_goc/${f}" target="_blank" style="color:#0284c7; text-decoration:none; font-size:0.82rem;">⬇️ Tải ảnh gốc</a>
-            </div>
-            <img src="ban_goc/${f}" loading="lazy" alt="Trang ${i + 1}">
-          </div>
-        `).join("");
+        renderAllView();
       } else if (mode === "single") {
         goToPage(curIndex);
       }
@@ -160,6 +372,7 @@
 
     document.addEventListener("keydown", (e) => {
       if (curMode !== "single") return;
+      if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
       if (e.key === "ArrowLeft") stepPage(-1);
       if (e.key === "ArrowRight") stepPage(1);
     });

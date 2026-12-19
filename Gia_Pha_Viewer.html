@@ -7,7 +7,37 @@
   <title>Gia Phả Họ Bạch - Phú Điền, Hưng Phú, Hưng Nguyên</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="ban_goc/gia_pha_ocr.js"></script>
   <style>
+    .orig-split-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+    .orig-split-body.mode-image {
+      grid-template-columns: 1fr;
+    }
+    .orig-split-body.mode-text {
+      grid-template-columns: 1fr;
+    }
+    @media (max-width: 860px) {
+      .orig-split-body {
+        grid-template-columns: 1fr;
+      }
+    }
+    .orig-ocr-mark {
+      background: #fde047;
+      color: #713f12;
+      padding: 0 2px;
+      border-radius: 2px;
+      font-weight: 700;
+    }
+    .orig-view-btn.active {
+      background: var(--primary) !important;
+      color: #fff !important;
+      border-color: var(--primary) !important;
+    }
     :root {
       --primary: #1f497d;
       --primary-dark: #122b49;
@@ -2292,8 +2322,11 @@
     <div id="tab-original" class="tab-content">
       <div class="card">
         <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h2>📜 Ảnh Chụp Bản Gốc Cuốn Gia Phả (77 Trang)</h2>
+          <h2>📜 Ảnh Chụp & Văn Bản OCR Bản Gốc (77 Trang)</h2>
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <input type="text" id="origSearchInput" class="search-input" style="width:240px; max-width:70vw; padding:6px 10px;" placeholder="🔍 Tìm tên, năm, giỗ trong bản gốc..." oninput="filterOriginalBook()">
+            <button type="button" id="origSearchClear" class="btn-tree-tool" style="display:none;" onclick="clearOriginalSearch()">✕ Xóa lọc</button>
+            <span id="origSearchCount" style="font-size:0.82rem; color:var(--text-muted);"></span>
             <select id="origPageJump" class="search-input" style="width:auto; min-width:140px; padding:6px 10px;" onchange="if(this.value!==''){ openOriginalBookModal(parseInt(this.value,10)); }">
               <option value="">-- Nhảy tới trang --</option>
             </select>
@@ -2301,30 +2334,43 @@
           </div>
         </div>
         <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:14px;">
-          Ảnh chụp nguyên bản cuốn gia phả (77 trang, sắp xếp theo thứ tự). Bấm vào trang bất kỳ để phóng to, lật trang ◀ / ▶ hoặc tải ảnh gốc.
+          Ảnh chụp nguyên bản cuốn gia phả kèm dữ liệu văn bản OCR để tra cứu và đối chiếu song song. Bấm vào trang bất kỳ để xem song song Ảnh + Chữ, lật trang ◀ / ▶ hoặc tìm kiếm theo tên/năm.
         </p>
-        <div id="originalBookGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap:12px;"></div>
+        <div id="originalBookGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap:12px;"></div>
       </div>
     </div>
   </main>
 
-  <!-- MODAL XEM PHÓNG TO ẢNH BẢN GỐC -->
+  <!-- MODAL XEM PHÓNG TO ẢNH BẢN GỐC & VĂN BẢN OCR SONG SONG -->
   <div id="originalBookModal" class="modal" style="z-index: 1080;" onclick="if(event.target===this) closeOriginalBookModal()">
-    <div class="modal-content modal-content-wide" style="max-width: 1050px;" onclick="event.stopPropagation()">
+    <div class="modal-content modal-content-wide" style="max-width: 1320px;" onclick="event.stopPropagation()">
       <button class="modal-close" onclick="closeOriginalBookModal()" title="Đóng">&times;</button>
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:2px solid var(--primary-light); padding-bottom:10px; margin-bottom:12px; padding-right:28px;">
         <h3 id="origModalTitle" style="margin:0; color:var(--secondary);">Trang 01 / 77</h3>
         <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <button type="button" class="btn-tree-tool orig-view-btn active" id="origViewSplitBtn" onclick="setOriginalModalView('split')">🔀 Song song</button>
+          <button type="button" class="btn-tree-tool orig-view-btn" id="origViewImageBtn" onclick="setOriginalModalView('image')">🖼️ Chỉ ảnh</button>
+          <button type="button" class="btn-tree-tool orig-view-btn" id="origViewTextBtn" onclick="setOriginalModalView('text')">📝 Chỉ chữ</button>
+          <span style="width:1px; height:20px; background:var(--border); margin:0 2px;"></span>
           <button type="button" class="btn-tree-tool" onclick="stepOriginalBookPage(-1)">◀ Trước</button>
           <button type="button" class="btn-tree-tool" onclick="stepOriginalBookPage(1)">Tiếp ▶</button>
-          <button type="button" class="btn-tree-tool" onclick="zoomOriginalBook(1.2)">🔍 +</button>
-          <button type="button" class="btn-tree-tool" onclick="zoomOriginalBook(0.85)">🔍 -</button>
-          <button type="button" class="btn-tree-tool" onclick="zoomOriginalBook(0)">100%</button>
+          <button type="button" class="btn-tree-tool" id="origZoomInBtn" onclick="zoomOriginalBook(1.2)">🔍 +</button>
+          <button type="button" class="btn-tree-tool" id="origZoomOutBtn" onclick="zoomOriginalBook(0.85)">🔍 -</button>
+          <button type="button" class="btn-tree-tool" id="origZoomResetBtn" onclick="zoomOriginalBook(0)">100%</button>
           <a id="origModalDownload" href="#" target="_blank" class="btn-tree-tool" style="text-decoration:none; background:#eff6ff; color:var(--primary);">⬇️ Ảnh gốc</a>
         </div>
       </div>
-      <div style="max-height:76vh; overflow:auto; background:#0f172a; border-radius:8px; padding:10px; text-align:center;">
-        <img id="origModalImg" src="" alt="Ảnh bản gốc" style="max-width:100%; height:auto; border-radius:4px; transition:width 0.15s ease;">
+      <div id="origModalSplit" class="orig-split-body">
+        <div id="origModalImgPane" style="max-height:74vh; overflow:auto; background:#0f172a; border-radius:8px; padding:10px; text-align:center;">
+          <img id="origModalImg" src="" alt="Ảnh bản gốc" style="max-width:100%; height:auto; border-radius:4px; transition:width 0.15s ease;">
+        </div>
+        <div id="origModalTextPane" style="max-height:74vh; display:flex; flex-direction:column; background:#fffdf7; border:1px solid #e2d9c5; border-radius:8px; overflow:hidden;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; background:#f8f4ea; border-bottom:1px solid #e2d9c5;">
+            <strong style="font-size:0.86rem; color:var(--secondary);">📝 Văn bản OCR đối chiếu</strong>
+            <button type="button" id="origCopyBtn" class="btn-tree-tool" style="padding:4px 10px; font-size:0.78rem;" onclick="copyOriginalPageText()">📋 Copy chữ trang này</button>
+          </div>
+          <div id="origModalOcrBody" style="padding:14px; overflow:auto; flex:1; font-size:0.94rem; line-height:1.68; color:#1e293b; white-space:pre-wrap; font-family:'Segoe UI', Arial, sans-serif;"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -6404,6 +6450,89 @@
     let _origBookRendered = false;
     let _origBookIdx = 0;
     let _origBookZoom = 100;
+    let _origModalView = "split";
+    let _origSearchQuery = "";
+
+    function _normOrigText(s) {
+      return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+    }
+
+    function _escapeOrigHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function _getOriginalOcrText(fname) {
+      const map = window.ORIGINAL_BOOK_OCR || {};
+      return map[fname] || "";
+    }
+
+    function _highlightOrigText(rawText, query) {
+      const text = String(rawText || "");
+      const qNorm = _normOrigText(query);
+      if (!qNorm) return _escapeOrigHtml(text);
+      const words = qNorm.split(/\s+/).filter(Boolean);
+      if (!words.length) return _escapeOrigHtml(text);
+      // Map normalized char index back to original string index
+      let norm = "";
+      const idxMap = [];
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+        for (let k = 0; k < ch.length; k++) {
+          norm += ch[k];
+          idxMap.push(i);
+        }
+      }
+      const ranges = [];
+      const fullPos = norm.indexOf(qNorm);
+      if (fullPos !== -1) {
+        let pos = 0;
+        while ((pos = norm.indexOf(qNorm, pos)) !== -1) {
+          ranges.push([idxMap[pos], idxMap[pos + qNorm.length - 1] + 1]);
+          pos += qNorm.length;
+        }
+      } else {
+        for (const w of words) {
+          let pos = 0;
+          while ((pos = norm.indexOf(w, pos)) !== -1) {
+            ranges.push([idxMap[pos], idxMap[pos + w.length - 1] + 1]);
+            pos += w.length;
+          }
+        }
+      }
+      if (!ranges.length) return _escapeOrigHtml(text);
+      ranges.sort((a, b) => a[0] - b[0]);
+      const merged = [ranges[0]];
+      for (let i = 1; i < ranges.length; i++) {
+        const prev = merged[merged.length - 1];
+        if (ranges[i][0] <= prev[1]) prev[1] = Math.max(prev[1], ranges[i][1]);
+        else merged.push(ranges[i]);
+      }
+      let out = "";
+      let cursor = 0;
+      for (const [s, e] of merged) {
+        out += _escapeOrigHtml(text.slice(cursor, s));
+        out += `<mark class="orig-ocr-mark">${_escapeOrigHtml(text.slice(s, e))}</mark>`;
+        cursor = e;
+      }
+      out += _escapeOrigHtml(text.slice(cursor));
+      return out;
+    }
+
+    function _buildOrigSnippet(rawText, query) {
+      if (!rawText) return "";
+      const norm = _normOrigText(rawText);
+      const qNorm = _normOrigText(query);
+      let pos = norm.indexOf(qNorm);
+      if (pos === -1) {
+        const firstWord = qNorm.split(/\s+/).find(Boolean) || "";
+        pos = firstWord ? norm.indexOf(firstWord) : 0;
+      }
+      if (pos < 0) pos = 0;
+      const start = Math.max(0, pos - 40);
+      const end = Math.min(rawText.length, start + 150);
+      const slice = (start > 0 ? "..." : "") + rawText.slice(start, end).replace(/\s+/g, " ") + (end < rawText.length ? "..." : "");
+      return _highlightOrigText(slice, query);
+    }
 
     function initOriginalBookTab() {
       if (_origBookRendered) return;
@@ -6412,25 +6541,96 @@
       if (jumpSel) {
         jumpSel.innerHTML = `<option value="">-- Nhảy tới trang --</option>` + ORIGINAL_BOOK_FILES.map((f, i) => `<option value="${i}">Trang ${String(i + 1).padStart(2, "0")} / ${ORIGINAL_BOOK_FILES.length}</option>`).join("");
       }
+      renderOriginalBookGrid();
+    }
+
+    function renderOriginalBookGrid() {
       const grid = document.getElementById("originalBookGrid");
-      if (grid) {
-        grid.innerHTML = ORIGINAL_BOOK_FILES.map((f, i) => `
-          <div onclick="openOriginalBookModal(${i})" style="cursor:pointer; background:#fff; border:1px solid var(--border); border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.06); transition:transform 0.15s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
+      if (!grid) return;
+      const qNorm = _normOrigText(_origSearchQuery);
+      const words = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+      const matched = [];
+      ORIGINAL_BOOK_FILES.forEach((f, i) => {
+        const text = _getOriginalOcrText(f);
+        if (!words.length) {
+          matched.push({ f, i, text });
+        } else {
+          const norm = _normOrigText(text);
+          if (norm.includes(qNorm) || words.every(w => norm.includes(w))) {
+            matched.push({ f, i, text });
+          }
+        }
+      });
+      const countEl = document.getElementById("origSearchCount");
+      const clearBtn = document.getElementById("origSearchClear");
+      if (clearBtn) clearBtn.style.display = words.length ? "inline-flex" : "none";
+      if (countEl) countEl.textContent = words.length ? `Tìm thấy ${matched.length}/${ORIGINAL_BOOK_FILES.length} trang` : "";
+
+      if (!matched.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:32px; color:var(--text-muted);">Không tìm thấy trang nào khớp với "<strong>${_escapeOrigHtml(_origSearchQuery)}</strong>".</div>`;
+        return;
+      }
+
+      grid.innerHTML = matched.map(({ f, i, text }) => {
+        const preview = words.length
+          ? `<div style="padding:6px 10px 8px; font-size:0.78rem; line-height:1.42; color:#334155; background:#fffdf7; border-top:1px dashed #e2d9c5;">${_buildOrigSnippet(text, _origSearchQuery)}</div>`
+          : "";
+        return `
+          <div onclick="openOriginalBookModal(${i})" style="cursor:pointer; background:#fff; border:1px solid var(--border); border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.06); transition:transform 0.15s; display:flex; flex-direction:column;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
             <div style="aspect-ratio:3/4; background:#e2e8f0; overflow:hidden;">
               <img src="ban_goc/${f}" loading="lazy" alt="Trang ${i + 1}" style="width:100%; height:100%; object-fit:cover; display:block;">
             </div>
             <div style="padding:8px 10px; display:flex; justify-content:space-between; align-items:center; font-size:0.82rem;">
               <strong style="color:var(--secondary);">Trang ${String(i + 1).padStart(2, "0")}</strong>
-              <span style="color:var(--text-muted); font-size:0.74rem;">🔍 Xem</span>
+              <span style="color:var(--text-muted); font-size:0.74rem;">🔍 Xem & Đối chiếu</span>
             </div>
+            ${preview}
           </div>
-        `).join("");
-      }
+        `;
+      }).join("");
+    }
+
+    function filterOriginalBook() {
+      const inp = document.getElementById("origSearchInput");
+      _origSearchQuery = inp ? inp.value : "";
+      renderOriginalBookGrid();
+    }
+
+    function clearOriginalSearch() {
+      const inp = document.getElementById("origSearchInput");
+      if (inp) inp.value = "";
+      _origSearchQuery = "";
+      renderOriginalBookGrid();
     }
 
     function openOriginalFullHtml() {
       const targetUrl = window.location.protocol === "file:" ? "Gia_Pha_Ban_Goc.html?mode=all" : "/ban-goc?mode=all";
       window.open(targetUrl, "_blank");
+    }
+
+    function setOriginalModalView(mode) {
+      _origModalView = mode || "split";
+      const split = document.getElementById("origModalSplit");
+      const imgPane = document.getElementById("origModalImgPane");
+      const textPane = document.getElementById("origModalTextPane");
+      const btnSplit = document.getElementById("origViewSplitBtn");
+      const btnImg = document.getElementById("origViewImageBtn");
+      const btnTxt = document.getElementById("origViewTextBtn");
+      const zoomBtns = ["origZoomInBtn", "origZoomOutBtn", "origZoomResetBtn"];
+      if (split) {
+        split.classList.remove("mode-image", "mode-text");
+        if (_origModalView === "image") split.classList.add("mode-image");
+        if (_origModalView === "text") split.classList.add("mode-text");
+      }
+      if (imgPane) imgPane.style.display = _origModalView === "text" ? "none" : "block";
+      if (textPane) textPane.style.display = _origModalView === "image" ? "none" : "flex";
+      if (btnSplit) btnSplit.classList.toggle("active", _origModalView === "split");
+      if (btnImg) btnImg.classList.toggle("active", _origModalView === "image");
+      if (btnTxt) btnTxt.classList.toggle("active", _origModalView === "text");
+      zoomBtns.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = _origModalView === "text" ? "none" : "inline-flex";
+      });
     }
 
     function openOriginalBookModal(idx) {
@@ -6445,9 +6645,41 @@
       img.style.width = "";
       img.style.maxWidth = "100%";
       img.src = url;
+      const ocrBody = document.getElementById("origModalOcrBody");
+      if (ocrBody) {
+        const rawText = _getOriginalOcrText(fname);
+        ocrBody.innerHTML = rawText
+          ? _highlightOrigText(rawText, _origSearchQuery)
+          : `<span style="color:var(--text-muted); font-style:italic;">Chưa có dữ liệu văn bản OCR cho trang này.</span>`;
+        ocrBody.scrollTop = 0;
+      }
+      setOriginalModalView(_origModalView);
       const jumpSel = document.getElementById("origPageJump");
       if (jumpSel) jumpSel.value = String(_origBookIdx);
       document.getElementById("originalBookModal").style.display = "flex";
+    }
+
+    function copyOriginalPageText() {
+      const fname = ORIGINAL_BOOK_FILES[_origBookIdx];
+      const text = _getOriginalOcrText(fname);
+      if (!text) return;
+      const btn = document.getElementById("origCopyBtn");
+      const done = () => {
+        if (!btn) return;
+        const old = btn.textContent;
+        btn.textContent = "✓ Đã copy";
+        setTimeout(() => { btn.textContent = old; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {});
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); done(); } catch (_) {}
+        document.body.removeChild(ta);
+      }
     }
 
     function closeOriginalBookModal() {
