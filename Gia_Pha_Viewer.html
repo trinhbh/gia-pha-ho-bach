@@ -7164,23 +7164,32 @@
     }
 
     function findOriginalPagesForPerson(p) {
+      if (!p) return [];
+      const verifiedMap = window.ORIGINAL_BOOK_PERSON_PAGES;
+      if (verifiedMap && Object.prototype.hasOwnProperty.call(verifiedMap, String(p.stt))) {
+        return Array.isArray(verifiedMap[String(p.stt)]) ? verifiedMap[String(p.stt)] : [];
+      }
       const map = window.ORIGINAL_BOOK_OCR || {};
-      if (!p || !Object.keys(map).length) return [];
+      if (!Object.keys(map).length) return [];
+      const birthMatch = String(p.nam_sinh || "").match(/\b(1[789]\d{2}|20[012]\d)\b/);
+      if (birthMatch && parseInt(birthMatch[1], 10) > 2014) return [];
       const coreName = _normOrigText(String(p.ten || "").replace(/\(.*?\)/g, ""));
       if (!coreName || coreName.length < 3) return [];
       const chaNorm = _normOrigText(String(p.cha || "").replace(/\(.*?\)/g, ""));
       const chaLast = chaNorm ? chaNorm.split(/\s+/).slice(-2).join(" ") : "";
+      const pnNorm = _normOrigText(String(p.phoi_ngau || "").replace(/\(.*?\)/g, ""));
+      const pnFirst = pnNorm ? pnNorm.split(/[;,]/)[0].trim().split(/\s+/).slice(-2).join(" ") : "";
       const scored = [];
       ORIGINAL_BOOK_FILES.forEach((f, idx) => {
+        if (idx < 17) return;
         const txtNorm = _normOrigText(map[f] || "");
         if (!txtNorm || !txtNorm.includes(coreName)) return;
-        let score = idx >= 17 ? 3 : 1;
-        if (chaLast && txtNorm.includes(chaLast)) score += 4;
-        if (p.nam_sinh) {
-          const ym = String(p.nam_sinh).match(/\b(1[789]\d{2}|20[012]\d)\b/);
-          if (ym && txtNorm.includes(ym[1])) score += 3;
-        }
-        scored.push({ idx, score });
+        let anchorScore = 0;
+        if (chaLast && chaLast.length >= 4 && txtNorm.includes(chaLast)) anchorScore += 4;
+        if (pnFirst && pnFirst.length >= 4 && txtNorm.includes(pnFirst)) anchorScore += 3;
+        if (birthMatch && txtNorm.includes(birthMatch[1])) anchorScore += 3;
+        // Require at least one disambiguating anchor (father, spouse, or birth year) so homonyms are never mislinked
+        if (anchorScore > 0) scored.push({ idx, score: 3 + anchorScore });
       });
       scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
       return scored.map(x => x.idx);
