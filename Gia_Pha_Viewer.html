@@ -9301,7 +9301,7 @@
         congs: "🎖️ Liệt sĩ & Người có công với Nước"
       };
       const rows = (cats[key] || []).map(_toPersonDetailRow);
-      openStatsDetailModal(titles[key] || "Bảng Vàng Khuyến Học", rows);
+      openStatsDetailModal(titles[key] || "Bảng Vàng Khuyến Học", (_lastStatsScopeCtx && _lastStatsScopeCtx.scopeDesc) || "Toàn bộ dòng họ", rows);
     }
 
     function _toPersonDetailRow(p) {
