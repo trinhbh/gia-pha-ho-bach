@@ -2323,6 +2323,7 @@
         <div id="branchStatsWrap" class="stats-section"></div>
         <div id="generationStatsWrap" class="stats-section"></div>
         <div id="qualityStatsWrap" class="stats-two-col"></div>
+        <div id="honorStatsWrap" class="stats-section"></div>
       </div>
     </div>
 
@@ -6455,6 +6456,36 @@
       "IMG_20261106_082518.jpg","IMG_20261106_082523.jpg","IMG_20261106_082538.jpg","IMG_20261106_082545.jpg","IMG_20261106_082552.jpg",
       "IMG_20261106_082557.jpg","IMG_20261106_082605.jpg"
     ];
+    const ORIGINAL_BOOK_LABELS = {
+      0: "Bìa chính (2014)",
+      2: "Trang tiêu đề",
+      3: "Lời nói đầu (Trang 2)",
+      4: "Lịch sử họ Bạch & Trạng nguyên Bạch Liêu (Trang 3)",
+      8: "Di tích Quốc gia & nâng cấp 2013 (Trang 7)",
+      10: "Tổ Bạch Hưng Hóa & Niên hiệu Bạch Trần Tạo (Trang 9)",
+      12: "Sơ đồ Tổ Bạch Trần Tạo (Trang 11)",
+      13: "Sơ đồ Can 1: Tổ Bạch Hưng Cư (Trang 12)",
+      15: "Sơ đồ Can 2: Tổ Bạch Hưng Khâu (Trang 14)",
+      17: "Đời 1: Tổ Bạch Trần Tạo (Trang 16)",
+      18: "Đời 2: Tổ Bạch Hưng Khâm & Lưu (Trang 17)",
+      21: "Đời 3 — Can 1: Tổ Bạch Hưng Cư (Trang 20)",
+      22: "Đời 4 — Can 1 (Trang 21)",
+      24: "Đời 5 — Can 1 (Trang 23)",
+      26: "Đời 6 — Can 1 (Trang 25)",
+      30: "Đời 7 — Can 1 (Trang 29)",
+      35: "Sơ đồ Can 2: Tổ Bạch Hưng Khâu (Trang 34)",
+      36: "Đời 3 — Can 2: Tổ Bạch Hưng Khâu (Trang 35)",
+      37: "Đời 4 — Can 2 (Trang 36)",
+      40: "Đời 5 — Can 2 (Trang 39)",
+      44: "Đời 6 — Can 2 (Trang 43)",
+      52: "Đời 7 — Can 2 (Trang 51)",
+      64: "Sơ đồ Can 3: Tổ Bạch Hưng Nghi (Trang 63)",
+      65: "Đời 3 — Can 3: Tổ Bạch Hưng Nghi (Trang 64)",
+      67: "Đời 5 — Can 3 (Trang 66)",
+      69: "Đời 6 — Can 3 (Trang 68)",
+      71: "Đời 7 — Can 3 (Trang 70)",
+      76: "Đời 3 — Can 4: Tổ Bạch Hưng Kế (Trang 75)"
+    };
     let _origBookRendered = false;
     let _origBookIdx = 0;
     let _origBookZoom = 100;
@@ -6547,7 +6578,10 @@
       _origBookRendered = true;
       const jumpSel = document.getElementById("origPageJump");
       if (jumpSel) {
-        jumpSel.innerHTML = `<option value="">-- Nhảy tới trang --</option>` + ORIGINAL_BOOK_FILES.map((f, i) => `<option value="${i}">Trang ${String(i + 1).padStart(2, "0")} / ${ORIGINAL_BOOK_FILES.length}</option>`).join("");
+        jumpSel.innerHTML = `<option value="">-- Nhảy tới trang / mục lục --</option>` + ORIGINAL_BOOK_FILES.map((f, i) => {
+          const lbl = ORIGINAL_BOOK_LABELS[i] ? ` — ${ORIGINAL_BOOK_LABELS[i]}` : "";
+          return `<option value="${i}">Trang ${String(i + 1).padStart(2, "0")}/${ORIGINAL_BOOK_FILES.length}${lbl}</option>`;
+        }).join("");
       }
       renderOriginalBookGrid();
     }
@@ -6580,6 +6614,7 @@
       }
 
       grid.innerHTML = matched.map(({ f, i, text }) => {
+        const secLbl = ORIGINAL_BOOK_LABELS[i] ? `<div style="padding:0 10px 6px; font-size:0.74rem; color:#1d4ed8; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${_escapeOrigHtml(ORIGINAL_BOOK_LABELS[i])}">${_escapeOrigHtml(ORIGINAL_BOOK_LABELS[i])}</div>` : "";
         const preview = words.length
           ? `<div style="padding:6px 10px 8px; font-size:0.78rem; line-height:1.42; color:#334155; background:#fffdf7; border-top:1px dashed #e2d9c5;">${_buildOrigSnippet(text, _origSearchQuery)}</div>`
           : "";
@@ -6592,7 +6627,7 @@
               <strong style="color:var(--secondary);">Trang ${String(i + 1).padStart(2, "0")}</strong>
               <span style="color:var(--text-muted); font-size:0.74rem;">🔍 Xem & Đối chiếu</span>
             </div>
-            ${preview}
+            ${secLbl}${preview}
           </div>
         `;
       }).join("");
@@ -7128,6 +7163,48 @@
       return "";
     }
 
+    function findOriginalPagesForPerson(p) {
+      const map = window.ORIGINAL_BOOK_OCR || {};
+      if (!p || !Object.keys(map).length) return [];
+      const coreName = _normOrigText(String(p.ten || "").replace(/\(.*?\)/g, ""));
+      if (!coreName || coreName.length < 3) return [];
+      const chaNorm = _normOrigText(String(p.cha || "").replace(/\(.*?\)/g, ""));
+      const chaLast = chaNorm ? chaNorm.split(/\s+/).slice(-2).join(" ") : "";
+      const scored = [];
+      ORIGINAL_BOOK_FILES.forEach((f, idx) => {
+        const txtNorm = _normOrigText(map[f] || "");
+        if (!txtNorm || !txtNorm.includes(coreName)) return;
+        let score = idx >= 17 ? 3 : 1;
+        if (chaLast && txtNorm.includes(chaLast)) score += 4;
+        if (p.nam_sinh) {
+          const ym = String(p.nam_sinh).match(/\b(1[789]\d{2}|20[012]\d)\b/);
+          if (ym && txtNorm.includes(ym[1])) score += 3;
+        }
+        scored.push({ idx, score });
+      });
+      scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+      return scored.map(x => x.idx);
+    }
+
+    function openOriginalFromPersonModal(pageIdx, personName) {
+      closeModalDirect();
+      _origSearchQuery = String(personName || "").replace(/\(.*?\)/g, "").trim();
+      const inp = document.getElementById("origSearchInput");
+      if (inp) inp.value = _origSearchQuery;
+      openOriginalBookModal(pageIdx);
+    }
+
+    function getWorshipBadgeInfo(p) {
+      const combined = `${p.phoi_ngau || ""} ${p.ghi_chu || ""}`;
+      const norm = _normOrigText(combined);
+      if (!norm) return "";
+      const hasMarker = /(khong co nguoi ke the|khong co ke the|khong co nguoi thua ke|khong nguoi thua ke|vo tu|phung tu|tho tu|huong khoi)/.test(norm);
+      if (!hasMarker) return "";
+      const sentences = combined.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+      const hit = sentences.find(s => /(kế thế|thừa kế|phụng tự|thờ tự|hương khói|vô tự)/i.test(s));
+      return hit || "Có thông tin phụng tự / hương khói trong ghi chú";
+    }
+
     // MODAL
     function openModal(p) {
       if (typeof p === "number" || typeof p === "string") {
@@ -7142,14 +7219,21 @@
         const gd = u.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
         return gd ? `https://drive.google.com/uc?export=view&id=${gd[1]}` : u;
       })();
+      const origPages = findOriginalPagesForPerson(p);
+      const worshipInfo = getWorshipBadgeInfo(p);
       const hasContact = p.sdt || p.facebook || p.dia_chi || p.nghe_nghiep;
       body.innerHTML = `
                 <div style="border-bottom: 2px solid var(--primary-light); padding-bottom: 12px; margin-bottom: 16px; display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
                     ${photoUrl ? `<a href="${escapeHtml(photoUrl)}" target="_blank" rel="noopener noreferrer" title="Xem ảnh gốc"><img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(p.ten)}" style="width:78px; height:78px; object-fit:cover; border-radius:10px; border:2px solid var(--primary-light);"></a>` : ""}
                     <div style="flex:1; min-width:200px;">
-                        <span class="tag tag-can1" style="margin-bottom: 8px;">${escapeHtml(p.can)} • ${escapeHtml(p.doi)}</span>
-                        <h2 style="color: var(--primary); font-size: 1.6rem; margin-top: 6px;">${escapeHtml(p.ten)}</h2>
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:6px;">
+                          <span class="tag tag-can1">${escapeHtml(p.can)} • ${escapeHtml(p.doi)}</span>
+                          ${worshipInfo ? `<span style="display:inline-block; padding:2px 9px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:12px; font-size:0.76rem; font-weight:700;" title="${escapeHtml(worshipInfo)}">🕯️ Phụng tự / Hương khói</span>` : ""}
+                          ${origPages.length ? `<button type="button" class="btn-tree-tool" style="padding:3px 10px; font-size:0.78rem; background:#fffbeb; border-color:#f59e0b; color:#92400e;" onclick="openOriginalFromPersonModal(${origPages[0]}, '${escapeHtml(p.ten).replace(/'/g, "\\'")}')">📜 Xem trang bản gốc (Trang ${String(origPages[0] + 1).padStart(2, "0")})</button>` : ""}
+                        </div>
+                        <h2 style="color: var(--primary); font-size: 1.6rem; margin-top: 4px;">${escapeHtml(p.ten)}</h2>
                         ${p.huy ? `<p style="color: var(--text-muted); font-size: 0.95rem;">Tên húy / Biệt hiệu: <strong>${escapeHtml(p.huy)}</strong></p>` : ""}
+                        ${worshipInfo ? `<p style="margin-top:6px; padding:6px 10px; background:#fffbeb; border-left:3px solid #f59e0b; border-radius:4px; font-size:0.84rem; color:#78350f;"><strong>🕯️ Ghi nhận phụng tự:</strong> ${escapeHtml(worshipInfo)}</p>` : ""}
                     </div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 0.92rem; margin-bottom: 16px;">
@@ -9155,6 +9239,60 @@
           }).join("")}
         </div>
       `;
+      renderHonorStats(filtered);
+    }
+
+    function _getHonorCategories(list) {
+      const cats = { ts: [], ths: [], dh: [], congs: [] };
+      const normFn = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+      (list || []).forEach(p => {
+        const txt = normFn(`${p.huy || ""} ${p.nghe_nghiep || ""} ${p.ghi_chu || ""}`);
+        if (!txt.trim()) return;
+        if (/(tien si|tien sy|pho giao su|giao su|\bpgs\b|\bgs\.ts\b)/.test(txt)) cats.ts.push(p);
+        if (/(thac si|thac sy)/.test(txt)) cats.ths.push(p);
+        if (/(dai hoc|cu nhan|ky su|bac si|bac sy|hoc vien)/.test(txt)) cats.dh.push(p);
+        if (/(liet si|liet sy|thuong binh|anh hung|huan chuong|huy chuong|hy sinh.*khang chien|me viet nam)/.test(txt)) cats.congs.push(p);
+      });
+      return cats;
+    }
+
+    function renderHonorStats(filtered) {
+      const wrap = document.getElementById("honorStatsWrap");
+      if (!wrap) return;
+      const cats = _getHonorCategories(filtered);
+      const cards = [
+        { key: "ts", icon: "🎓", label: "Tiến sĩ / Học hàm GS-PGS", count: cats.ts.length, color: "#7c3aed", bg: "#f5f3ff" },
+        { key: "ths", icon: "📘", label: "Thạc sĩ", count: cats.ths.length, color: "#1d4ed8", bg: "#eff6ff" },
+        { key: "dh", icon: "🏛️", label: "Đại học / Cử nhân / Kỹ sư / Bác sĩ", count: cats.dh.length, color: "#0f766e", bg: "#f0fdfa" },
+        { key: "congs", icon: "🎖️", label: "Liệt sĩ / Người có công với Nước", count: cats.congs.length, color: "#b91c1c", bg: "#fef2f2" }
+      ];
+      wrap.innerHTML = `
+        <div class="stats-sub-card">
+          <h3 style="color:var(--primary); font-size:1rem; margin-bottom:10px;">🏆 Bảng Vàng Khuyến Học &amp; Công Trạng (Tổng hợp từ Hồ sơ &amp; Bản gốc)</h3>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
+            ${cards.map(c => `
+              <button type="button" onclick="openHonorDetail('${c.key}')" style="text-align:left; cursor:pointer; background:${c.bg}; border:1px solid ${c.color}33; border-left:4px solid ${c.color}; border-radius:8px; padding:12px 14px; transition:transform 0.15s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
+                <div style="font-size:1.55rem; font-weight:800; color:${c.color};">${c.icon} ${c.count}</div>
+                <div style="font-size:0.84rem; font-weight:600; color:#1e293b; margin-top:4px;">${c.label}</div>
+                <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Bấm để xem danh sách →</div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function openHonorDetail(key) {
+      const list = Array.isArray(_lastStatsMembers) ? _lastStatsMembers : (_lastStatsFiltered || []);
+      const cats = _getHonorCategories(list);
+      const titles = {
+        ts: "🎓 Tiến sĩ / Phó Giáo sư / Giáo sư",
+        ths: "📘 Thạc sĩ",
+        dh: "🏛️ Tốt nghiệp Đại học / Cử nhân / Kỹ sư / Bác sĩ",
+        congs: "🎖️ Liệt sĩ & Người có công với Nước"
+      };
+      const rows = (cats[key] || []).map(_toPersonDetailRow);
+      openStatsDetailModal(titles[key] || "Bảng Vàng Khuyến Học", rows);
     }
 
     function _toPersonDetailRow(p) {
