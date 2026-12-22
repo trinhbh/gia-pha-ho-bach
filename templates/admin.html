@@ -188,7 +188,7 @@
         .form-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 12px;
+            gap: 10px 12px;
         }
         .form-group { display: flex; flex-direction: column; gap: 4px; }
         .form-group label { font-size: 0.82rem; font-weight: 600; color: #374151; }
@@ -808,32 +808,29 @@
                 <div class="form-section-title">2. Quan hệ huyết thống (Cha • Mẹ • Vợ/chồng)</div>
                 <div class="form-grid">
                     <div class="form-group full">
-                        <label>Chọn Thân phụ (Cha) trong gia phả (sắp xếp theo cây, tự động gắn ID_CHA)</label>
+                        <label>Thân phụ (Cha) trên cây <span style="font-size:0.74rem; color:var(--text-muted); font-weight:normal;">(tự động gắn ID_CHA)</span></label>
                         <input type="hidden" id="f_id_cha" value="0">
                         <div class="father-picker" id="fatherPicker">
                             <div class="father-search-wrap">
                                 <input type="text" id="f_cha_search" style="flex:1;" autocomplete="off"
-                                    placeholder="🔍 Gõ tên (có dấu hoặc không dấu), Mã ĐD, STT hoặc tên Ông để tìm..."
+                                    placeholder="🔍 Gõ tên (không dấu/có dấu), Mã ĐD hoặc STT (VD: bach hung nay, 14)..."
                                     onfocus="openFatherDropdown()"
                                     oninput="renderFatherDropdown(this.value)">
-                                <button type="button" class="btn btn-light btn-sm" title="Đặt về Gốc / Không chọn Cha" onclick="selectFather(0)">✖ Gốc</button>
+                                <button type="button" class="btn btn-light btn-sm" title="Đặt về Gốc / Không chọn Cha (ID_CHA = 0)" onclick="selectFather(0)">✖ Gốc</button>
                             </div>
                             <div id="fatherSelectedHint" style="font-size:0.78rem; color:var(--primary); margin-top:4px; font-weight:600;"></div>
-                            <small class="field-hint">Gõ không dấu để phân biệt các cụ trùng tên (VD: <code>bach hung nay</code> hoặc <code>14</code>). Nút <b>✖ Gốc</b> chỉ dùng cho Tổ khởi phát (<code>ID_CHA = 0</code>).</small>
                             <div id="fatherDropdown" class="father-dropdown"></div>
                         </div>
                     </div>
                     <div class="form-group">
-                        <label>Tên Cha <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(chọn từ danh sách)</span></label>
+                        <label>Tên Cha <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự lấy theo Thân phụ)</span></label>
                         <select id="f_cha_select" onchange="onParentNameSelectChange('cha')"></select>
                         <input type="text" id="f_cha" readonly placeholder="Tự động điền khi chọn Thân phụ" style="display:none; margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
-                        <small class="field-hint">Tự động lấy theo Thân phụ (hoặc chọn Chồng nếu mẹ là node Nữ).</small>
                     </div>
                     <div class="form-group">
-                        <label>Thân mẫu (Mẹ) <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(chọn từ danh sách)</span></label>
+                        <label>Thân mẫu (Mẹ) <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(từ vợ/chồng của Cha)</span></label>
                         <select id="f_me_select" onchange="onParentNameSelectChange('me')"></select>
                         <input type="text" id="f_me" readonly placeholder="Chọn từ danh sách vợ/chồng của Cha" style="display:none; margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
-                        <small class="field-hint">Chọn đúng người Mẹ từ danh sách Vợ/chồng của Cha ở trên (hạn chế nhập tay sai chính tả).</small>
                     </div>
                     <div class="form-group full" id="phoiNgauGroup">
                         <label>Vợ/Chồng <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự đồng bộ từ Nhánh Vợ/Chồng)</span></label>
@@ -873,20 +870,18 @@
                         <input type="text" id="f_ngay_gio" placeholder="VD: 05/01 ÂL">
                         <small class="field-hint">Ghi riêng ngày giỗ hàng năm để đưa vào Lịch Kỵ Giỗ. VD: <code>05/01 ÂL</code>, <code>14/04 ÂL</code></small>
                     </div>
-                    <div class="form-group full field-deceased-only">
+                    <div class="form-group field-deceased-only">
                         <label>Mộ phần / Nơi an táng</label>
                         <input type="text" id="f_mo_phan" list="moPhanSuggestions" placeholder="VD: Núi Khe xứ, Xứ Cồn Xanh, Thồ Lô xứ...">
                         <datalist id="moPhanSuggestions"></datalist>
-                        <small class="field-hint">Chọn từ gợi ý chuẩn (VD: <code>Núi Khe xứ</code>, <code>Thồ Lô xứ</code>) hoặc gõ tên mới.</small>
                     </div>
-                    <div class="form-group full field-deceased-only">
+                    <div class="form-group field-deceased-only">
                         <label>Tọa độ GPS mộ phần (Lat, Long)</label>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                            <input type="text" id="f_mo_phan_gps" placeholder="VD: 18.651234, 105.612345" style="flex:1; min-width:190px;">
-                            <button type="button" class="btn btn-light btn-sm" onclick="captureTombGps()" title="Lấy tọa độ GPS hiện tại từ thiết bị">📍 Lấy GPS hiện tại</button>
-                            <button type="button" class="btn btn-light btn-sm" onclick="openTombMaps('f_mo_phan_gps')" title="Mở Google Maps kiểm tra vị trí">🗺️ Xem Maps</button>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <input type="text" id="f_mo_phan_gps" placeholder="VD: 18.651234, 105.612345" style="flex:1; min-width:140px;">
+                            <button type="button" class="btn btn-light btn-sm" onclick="captureTombGps()" title="Lấy tọa độ GPS hiện tại từ thiết bị">📍 GPS</button>
+                            <button type="button" class="btn btn-light btn-sm" onclick="openTombMaps('f_mo_phan_gps')" title="Mở Google Maps kiểm tra vị trí">🗺️ Maps</button>
                         </div>
-                        <small class="field-hint">Định dạng <code>Vĩ độ, Kinh độ</code> (VD: <code>18.651234, 105.612345</code>). Có thể đứng tại mộ bấm <b>📍 Lấy GPS hiện tại</b></small>
                     </div>
                 </div>
 
@@ -923,17 +918,15 @@
                         </div>
                         <small class="field-hint">Bấm chọn nhanh học vị/danh hiệu để đồng bộ với <b>Bảng Vàng Khuyến Học</b>, hoặc gõ thêm chi tiết.</small>
                     </div>
-                    <div class="form-group full">
-                        <label>Link ảnh chân dung / Bia mộ (URL ảnh hoặc Google Drive)</label>
-                        <input type="text" id="f_anh_url" placeholder="VD: https://drive.google.com/file/d/...">
-                        <small class="field-hint">Dán link ảnh trực tiếp hoặc link chia sẻ Google Drive (chế độ <i>Bất kỳ ai có đường liên kết</i>)</small>
+                    <div class="form-group">
+                        <label>Link ảnh chân dung / Bia mộ</label>
+                        <input type="text" id="f_anh_url" placeholder="URL ảnh hoặc link Google Drive (chia sẻ công khai)" title="Dán link ảnh trực tiếp hoặc link chia sẻ Google Drive (chế độ Bất kỳ ai có đường liên kết)">
                     </div>
                 </div>
 
                 <div class="form-section-title">5. Công trạng / Tiểu sử / Ghi chú</div>
                 <div class="form-group full">
-                    <textarea id="f_ghi_chu" rows="4" placeholder="Nhập tiểu sử, công trạng, lời dặn hoặc văn bản gốc..."></textarea>
-                    <small class="field-hint">Ghi lại tiểu sử, chức sắc, thành tích học tập/công tác hoặc di huấn tiền nhân (giữ nguyên văn bản gốc nếu có)</small>
+                    <textarea id="f_ghi_chu" rows="3" placeholder="Nhập tiểu sử, công trạng, lời dặn hoặc văn bản gốc..."></textarea>
                 </div>
 
                 <div class="modal-footer">
