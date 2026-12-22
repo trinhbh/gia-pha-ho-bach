@@ -9255,13 +9255,14 @@
       const cats = { ts: [], ths: [], dh: [], congs: [] };
       const normFn = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
       (list || []).forEach(p => {
-        const ng = String(p.nghe_nghiep || "").trim();
-        const txt = ng ? normFn(`${p.huy || ""} ${ng}`) : normFn(`${p.huy || ""} ${p.ghi_chu || ""}`);
-        if (!txt.trim()) return;
-        if (/\b(tien si|tien sy|pho giao su|giao su|pgs|gs\.ts)\b/.test(txt)) cats.ts.push(p);
-        if (/\b(thac si|thac sy)\b/.test(txt)) cats.ths.push(p);
-        if (/\b(dai hoc|cu nhan|ky su|bac si|bac sy|hoc vien)\b/.test(txt)) cats.dh.push(p);
-        if (/\b(liet si|liet sy|thuong binh|anh hung|huan chuong|huy chuong|hy sinh.*khang chien|me viet nam)\b/.test(txt)) cats.congs.push(p);
+        const ng = normFn(p.nghe_nghiep || "");
+        const huy = normFn(p.huy || "");
+        if (ng && /\b(tien si|tien sy|pho giao su|giao su|pgs|gs\.ts)\b/.test(ng)) cats.ts.push(p);
+        if (ng && /\b(thac si|thac sy)\b/.test(ng)) cats.ths.push(p);
+        if (ng && /\b(dai hoc|cu nhan|ky su|bac si|bac sy|hoc vien)\b/.test(ng)) cats.dh.push(p);
+        const huySelf = /\bcon\s+liet\s+s[iy]\b/.test(huy) ? "" : huy;
+        const congSrc = `${ng} ${huySelf}`.trim();
+        if (congSrc && /\b(liet si|liet sy|thuong binh|anh hung|huan chuong|huy chuong|me viet nam)\b/.test(congSrc)) cats.congs.push(p);
       });
       return cats;
     }
