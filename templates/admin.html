@@ -772,7 +772,7 @@
                         <input type="text" id="f_doi" value="Đời 8" required placeholder="VD: Đời 8">
                         <small class="field-hint">Ghi theo mẫu <code>Đời X</code>. VD: <code>Khởi phát</code>, <code>Đời 7</code>, <code>Đời 8</code></small>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" style="display:none;">
                         <label>Mã định danh <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự động)</span></label>
                         <input type="text" id="f_ma" readonly placeholder="Tự động tạo khi lưu" style="background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
                         <small class="field-hint">Hệ thống tự cấp theo cấu trúc <code>Can-Đời-STT</code>. VD: <code>C2-D8-05</code></small>
@@ -805,16 +805,16 @@
                     <div class="form-group">
                         <label>Tên Cha <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(chọn từ danh sách)</span></label>
                         <select id="f_cha_select" onchange="onParentNameSelectChange('cha')"></select>
-                        <input type="text" id="f_cha" readonly placeholder="Tự động điền khi chọn Thân phụ" style="margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                        <input type="text" id="f_cha" readonly placeholder="Tự động điền khi chọn Thân phụ" style="display:none; margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
                         <small class="field-hint">Tự động lấy theo Thân phụ (hoặc chọn Chồng nếu mẹ là node Nữ).</small>
                     </div>
                     <div class="form-group">
                         <label>Thân mẫu (Mẹ) <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(chọn từ danh sách)</span></label>
                         <select id="f_me_select" onchange="onParentNameSelectChange('me')"></select>
-                        <input type="text" id="f_me" readonly placeholder="Chọn từ danh sách vợ/chồng của Cha" style="margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
+                        <input type="text" id="f_me" readonly placeholder="Chọn từ danh sách vợ/chồng của Cha" style="display:none; margin-top:4px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
                         <small class="field-hint">Chọn đúng người Mẹ từ danh sách Vợ/chồng của Cha ở trên (hạn chế nhập tay sai chính tả).</small>
                     </div>
-                    <div class="form-group full">
+                    <div class="form-group full" id="phoiNgauGroup">
                         <label>Vợ/Chồng <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">(tự đồng bộ từ Nhánh Vợ/Chồng)</span></label>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                             <input type="text" id="f_phoi_ngau" readonly placeholder="Tự động đồng bộ khi nhập tại Nhánh Vợ/Chồng" style="flex:1; min-width:220px; background-color:#f3f4f6; color:#4b5563; cursor:not-allowed;">
@@ -1806,9 +1806,11 @@
                 }
             }
             chaInp.readOnly = true;
+            chaInp.style.display = "none";
             chaInp.style.backgroundColor = "#f3f4f6";
             chaInp.style.cursor = "not-allowed";
             meInp.readOnly = true;
+            meInp.style.display = "none";
             meInp.style.backgroundColor = "#f3f4f6";
             meInp.style.cursor = "not-allowed";
         }
@@ -1818,11 +1820,13 @@
             const inp = document.getElementById(kind === "cha" ? "f_cha" : "f_me");
             if (!sel || !inp) return;
             if (sel.value === "__CUSTOM__") {
+                inp.style.display = "block";
                 inp.readOnly = false;
                 inp.style.backgroundColor = "#ffffff";
                 inp.style.cursor = "text";
                 inp.focus();
             } else {
+                inp.style.display = "none";
                 inp.readOnly = true;
                 inp.style.backgroundColor = "#f3f4f6";
                 inp.style.cursor = "not-allowed";
@@ -2178,6 +2182,8 @@
                 if (btnSb) btnSb.style.display = "inline-flex";
                 const btnSbInline = document.getElementById("btnEditSpouseViaBranch");
                 if (btnSbInline) btnSbInline.style.display = readOnlyMode ? "none" : "inline-flex";
+                const pnGroup = document.getElementById("phoiNgauGroup");
+                if (pnGroup) pnGroup.style.display = "";
                 const isDeceased = Boolean(
                     (p.nam_mat || "").trim() || (p.ngay_mat || "").trim() || (p.ngay_gio || "").trim()
                     || (p.mo_phan || "").trim() || (p.mo_phan_gps || "").trim()
@@ -2185,6 +2191,8 @@
                 );
                 setPersonLifeMode(isDeceased ? "deceased" : "alive");
             } else {
+                const pnGroup = document.getElementById("phoiNgauGroup");
+                if (pnGroup) pnGroup.style.display = "none";
                 setPersonLifeMode("alive");
                 const btnSb = document.getElementById("btnOpenSpouseBranchFromModal");
                 if (btnSb) btnSb.style.display = "none";
