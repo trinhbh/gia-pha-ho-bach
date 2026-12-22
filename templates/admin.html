@@ -383,6 +383,21 @@
             .atree-children { padding-left: 10px; margin-left: 4px; }
             .atree-node { padding: 8px 10px; }
         }
+        .life-mode-bar {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+            padding: 10px 12px; margin-bottom: 12px;
+        }
+        .life-mode-switch {
+            display: inline-flex; background: #e2e8f0; border-radius: 8px; padding: 3px; gap: 3px;
+        }
+        .life-mode-btn {
+            border: none; background: transparent; color: #334155; font-weight: 600;
+            font-size: 0.86rem; padding: 6px 14px; border-radius: 6px; cursor: pointer;
+            transition: all 0.15s;
+        }
+        .life-mode-btn.active[data-mode="alive"] { background: #15803d; color: #fff; }
+        .life-mode-btn.active[data-mode="deceased"] { background: #92400e; color: #fff; }
     </style>
 </head>
 <body>
@@ -712,6 +727,14 @@
             </div>
             <form id="personForm" onsubmit="savePerson(event)">
                 <input type="hidden" id="f_stt">
+                <div class="life-mode-bar">
+                    <span style="font-size:0.86rem; font-weight:700; color:#1e293b;">Đối tượng hồ sơ:</span>
+                    <div class="life-mode-switch">
+                        <button type="button" id="btnLifeAlive" class="life-mode-btn active" data-mode="alive" onclick="setPersonLifeMode('alive')">🟢 Còn sống</button>
+                        <button type="button" id="btnLifeDeceased" class="life-mode-btn" data-mode="deceased" onclick="setPersonLifeMode('deceased')">🕯️ Đã mất</button>
+                    </div>
+                    <small id="lifeModeHint" style="font-size:0.78rem; color:#64748b;">Hiển thị gọn thông tin người còn sống (ẩn phần Mất/Giỗ/Mộ).</small>
+                </div>
                 <div class="form-section-title">1. Thông tin cơ bản & Nhánh phả hệ</div>
                 <div class="form-grid">
                     <div class="form-group">
@@ -801,34 +824,34 @@
                     </div>
                 </div>
 
-                <div class="form-section-title">3. Sinh • Mất • Ngày Giỗ (Tách biệt)</div>
+                <div class="form-section-title" id="sec3Title">3. Sinh • Mất • Ngày Giỗ (Tách biệt)</div>
                 <div class="form-grid">
                     <div class="form-group">
                         <label>Năm sinh</label>
                         <input type="text" id="f_nam_sinh" placeholder="VD: 1990 (Canh Ngọ)">
                         <small class="field-hint">Ghi năm Dương lịch, có thể kèm Can Chi. VD: <code>1990 (Canh Ngọ)</code> hoặc <code>1730 (Canh Tuất)</code></small>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group field-deceased-only">
                         <label>Năm mất / Thọ</label>
                         <input type="text" id="f_nam_mat" placeholder="VD: 2016 (Bính Thân) - Thọ 63">
                         <small class="field-hint"><b>Để trống nếu còn sống.</b> Nếu đã mất ghi năm &amp; thọ. VD: <code>2016 (Bính Thân) - Thọ 63</code></small>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group field-deceased-only">
                         <label>Ngày mất cụ thể (Dương/Âm)</label>
                         <input type="text" id="f_ngay_mat" placeholder="VD: 06/01/2016 ÂL (13/02/2016 DL)">
                         <small class="field-hint">Ghi ngày mất thực tế (khác ngày giỗ nếu có). VD: <code>06/01/2016 ÂL (13/02/2016 DL)</code></small>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group field-deceased-only">
                         <label>Ngày giỗ Âm lịch</label>
                         <input type="text" id="f_ngay_gio" placeholder="VD: 05/01 ÂL">
                         <small class="field-hint">Ghi riêng ngày giỗ hàng năm để đưa vào Lịch Kỵ Giỗ. VD: <code>05/01 ÂL</code>, <code>14/04 ÂL</code></small>
                     </div>
-                    <div class="form-group full">
+                    <div class="form-group full field-deceased-only">
                         <label>Mộ phần / Nơi an táng</label>
                         <input type="text" id="f_mo_phan" placeholder="VD: Xứ Cồn Xanh, Làng Phú Điền, Hưng Phú">
                         <small class="field-hint">Ghi tên xứ đồng, nghĩa trang hoặc địa chỉ an táng. VD: <code>Xứ Cồn Xanh, Hưng Phú</code></small>
                     </div>
-                    <div class="form-group full">
+                    <div class="form-group full field-deceased-only">
                         <label>Tọa độ GPS mộ phần (Lat, Long)</label>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <input type="text" id="f_mo_phan_gps" placeholder="VD: 18.651234, 105.612345" style="flex:1; min-width:190px;">
@@ -839,19 +862,19 @@
                     </div>
                 </div>
 
-                <div class="form-section-title">4. Thông tin liên hệ & Quản lý hiện đại</div>
+                <div class="form-section-title" id="sec4Title">4. Thông tin liên hệ & Quản lý hiện đại</div>
                 <div class="form-grid">
-                    <div class="form-group">
+                    <div class="form-group field-alive-only">
                         <label>Số điện thoại</label>
                         <input type="text" id="f_sdt" placeholder="VD: 0912345678">
                         <small class="field-hint">Tự động ẩn khi xuất bản nếu tích chọn <i>Ẩn thông tin riêng tư</i>. VD: <code>0912345678</code></small>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group field-alive-only">
                         <label>Link Facebook</label>
                         <input type="text" id="f_facebook" placeholder="VD: https://facebook.com/bach.hung.an">
                         <small class="field-hint">Dán đường dẫn trang cá nhân (nếu có)</small>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group field-alive-only">
                         <label>Nơi ở hiện tại</label>
                         <input type="text" id="f_dia_chi" placeholder="VD: TP. Vinh, Nghệ An">
                         <small class="field-hint">Ghi tỉnh/thành phố ở cuối để hệ thống thống kê địa bàn chuẩn xác. VD: <code>Quận 7, TP. Hồ Chí Minh</code></small>
@@ -2091,6 +2114,28 @@
             }
         }
 
+        function setPersonLifeMode(mode) {
+            const isDeceased = mode === "deceased";
+            const btnAlive = document.getElementById("btnLifeAlive");
+            const btnDec = document.getElementById("btnLifeDeceased");
+            if (btnAlive) btnAlive.classList.toggle("active", !isDeceased);
+            if (btnDec) btnDec.classList.toggle("active", isDeceased);
+            document.querySelectorAll("#personForm .field-deceased-only").forEach(el => {
+                el.style.display = isDeceased ? "" : "none";
+            });
+            document.querySelectorAll("#personForm .field-alive-only").forEach(el => {
+                el.style.display = isDeceased ? "none" : "";
+            });
+            const s3 = document.getElementById("sec3Title");
+            const s4 = document.getElementById("sec4Title");
+            const hint = document.getElementById("lifeModeHint");
+            if (s3) s3.textContent = isDeceased ? "3. Sinh • Mất • Ngày Giỗ & Mộ phần" : "3. Năm sinh";
+            if (s4) s4.textContent = isDeceased ? "4. Nghề nghiệp / Học vấn & Ảnh bia mộ" : "4. Thông tin liên hệ, Nơi ở & Học vấn";
+            if (hint) hint.textContent = isDeceased
+                ? "Đang hiển thị thông tin người đã khuất (ẩn SĐT, Facebook, Nơi ở hiện tại)."
+                : "Đang hiển thị thông tin người còn sống (ẩn Năm mất, Ngày giỗ, Mộ phần, GPS).";
+        }
+
         function openPersonModal(stt = null) {
             document.getElementById("personForm").reset();
             populateFatherDropdown(stt);
@@ -2133,7 +2178,14 @@
                 if (btnSb) btnSb.style.display = "inline-flex";
                 const btnSbInline = document.getElementById("btnEditSpouseViaBranch");
                 if (btnSbInline) btnSbInline.style.display = readOnlyMode ? "none" : "inline-flex";
+                const isDeceased = Boolean(
+                    (p.nam_mat || "").trim() || (p.ngay_mat || "").trim() || (p.ngay_gio || "").trim()
+                    || (p.mo_phan || "").trim() || (p.mo_phan_gps || "").trim()
+                    || /^(Khởi phát|Đời [1-5])\b/i.test(p.doi || "")
+                );
+                setPersonLifeMode(isDeceased ? "deceased" : "alive");
             } else {
+                setPersonLifeMode("alive");
                 const btnSb = document.getElementById("btnOpenSpouseBranchFromModal");
                 if (btnSb) btnSb.style.display = "none";
                 const btnSbInline = document.getElementById("btnEditSpouseViaBranch");
