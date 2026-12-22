@@ -398,6 +398,13 @@
         }
         .life-mode-btn.active[data-mode="alive"] { background: #15803d; color: #fff; }
         .life-mode-btn.active[data-mode="deceased"] { background: #92400e; color: #fff; }
+        .career-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+        .career-chip {
+            border: 1px solid #cbd5e1; background: #f8fafc; color: #334155;
+            border-radius: 999px; padding: 3px 10px; font-size: 0.76rem; font-weight: 600;
+            cursor: pointer; transition: all 0.12s;
+        }
+        .career-chip:hover { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
     </style>
 </head>
 <body>
@@ -769,7 +776,21 @@
                     </div>
                     <div class="form-group">
                         <label>Đời * <span id="doiAutoTag" style="display:none; font-size:0.75rem; color:var(--primary); font-weight:normal;">(theo Thân phụ)</span></label>
-                        <input type="text" id="f_doi" value="Đời 8" required placeholder="VD: Đời 8">
+                        <select id="f_doi" required>
+                            <option value="Khởi phát">Khởi phát</option>
+                            <option value="Đời 1">Đời 1</option>
+                            <option value="Đời 2">Đời 2</option>
+                            <option value="Đời 3">Đời 3</option>
+                            <option value="Đời 4">Đời 4</option>
+                            <option value="Đời 5">Đời 5</option>
+                            <option value="Đời 6">Đời 6</option>
+                            <option value="Đời 7">Đời 7</option>
+                            <option value="Đời 8" selected>Đời 8</option>
+                            <option value="Đời 9">Đời 9</option>
+                            <option value="Đời 10">Đời 10</option>
+                            <option value="Đời 11">Đời 11</option>
+                            <option value="Đời 12">Đời 12</option>
+                        </select>
                         <small class="field-hint">Ghi theo mẫu <code>Đời X</code>. VD: <code>Khởi phát</code>, <code>Đời 7</code>, <code>Đời 8</code></small>
                     </div>
                     <div class="form-group" style="display:none;">
@@ -828,13 +849,19 @@
                 <div class="form-grid">
                     <div class="form-group">
                         <label>Năm sinh</label>
-                        <input type="text" id="f_nam_sinh" placeholder="VD: 1990 (Canh Ngọ)">
-                        <small class="field-hint">Ghi năm Dương lịch, có thể kèm Can Chi. VD: <code>1990 (Canh Ngọ)</code> hoặc <code>1730 (Canh Tuất)</code></small>
+                        <div style="display:flex; gap:6px;">
+                            <input type="text" id="f_nam_sinh" placeholder="VD: 1990 (Canh Ngọ)" style="flex:1; min-width:0;">
+                            <button type="button" class="btn btn-light btn-sm" onclick="autoFillCanChi('birth')" title="Tự điền Can Chi từ năm Dương lịch">✨ Can Chi</button>
+                        </div>
+                        <small class="field-hint">Ghi năm Dương lịch, có thể bấm <b>✨ Can Chi</b>. VD: <code>1990 (Canh Ngọ)</code></small>
                     </div>
                     <div class="form-group field-deceased-only">
                         <label>Năm mất / Thọ</label>
-                        <input type="text" id="f_nam_mat" placeholder="VD: 2016 (Bính Thân) - Thọ 63">
-                        <small class="field-hint"><b>Để trống nếu còn sống.</b> Nếu đã mất ghi năm &amp; thọ. VD: <code>2016 (Bính Thân) - Thọ 63</code></small>
+                        <div style="display:flex; gap:6px;">
+                            <input type="text" id="f_nam_mat" placeholder="VD: 2016 (Bính Thân) - Thọ 63" style="flex:1; min-width:0;">
+                            <button type="button" class="btn btn-light btn-sm" onclick="autoFillCanChi('death')" title="Tự điền Can Chi và tính tuổi thọ">✨ Can Chi &amp; Thọ</button>
+                        </div>
+                        <small class="field-hint">Ghi năm mất &amp; tuổi thọ. Bấm <b>✨ Can Chi &amp; Thọ</b> để tự tính từ năm sinh/mất.</small>
                     </div>
                     <div class="form-group field-deceased-only">
                         <label>Ngày mất cụ thể (Dương/Âm)</label>
@@ -848,8 +875,9 @@
                     </div>
                     <div class="form-group full field-deceased-only">
                         <label>Mộ phần / Nơi an táng</label>
-                        <input type="text" id="f_mo_phan" placeholder="VD: Xứ Cồn Xanh, Làng Phú Điền, Hưng Phú">
-                        <small class="field-hint">Ghi tên xứ đồng, nghĩa trang hoặc địa chỉ an táng. VD: <code>Xứ Cồn Xanh, Hưng Phú</code></small>
+                        <input type="text" id="f_mo_phan" list="moPhanSuggestions" placeholder="VD: Núi Khe xứ, Xứ Cồn Xanh, Thồ Lô xứ...">
+                        <datalist id="moPhanSuggestions"></datalist>
+                        <small class="field-hint">Chọn từ gợi ý chuẩn (VD: <code>Núi Khe xứ</code>, <code>Thồ Lô xứ</code>) hoặc gõ tên mới.</small>
                     </div>
                     <div class="form-group full field-deceased-only">
                         <label>Tọa độ GPS mộ phần (Lat, Long)</label>
@@ -876,13 +904,24 @@
                     </div>
                     <div class="form-group field-alive-only">
                         <label>Nơi ở hiện tại</label>
-                        <input type="text" id="f_dia_chi" placeholder="VD: TP. Vinh, Nghệ An">
-                        <small class="field-hint">Ghi tỉnh/thành phố ở cuối để hệ thống thống kê địa bàn chuẩn xác. VD: <code>Quận 7, TP. Hồ Chí Minh</code></small>
+                        <input type="text" id="f_dia_chi" list="diaChiSuggestions" placeholder="VD: TP. Vinh, Nghệ An">
+                        <datalist id="diaChiSuggestions"></datalist>
+                        <small class="field-hint">Chọn từ gợi ý chuẩn hoặc ghi tỉnh/thành phố ở cuối để thống kê chính xác.</small>
                     </div>
                     <div class="form-group">
                         <label>Nghề nghiệp / Học vấn</label>
                         <input type="text" id="f_nghe_nghiep" placeholder="VD: Kỹ sư CNTT, Thạc sĩ">
-                        <small class="field-hint">VD: <code>Giáo viên</code>, <code>Kỹ sư Xây dựng</code>, <code>Bác sĩ</code></small>
+                        <div class="career-chips">
+                            <button type="button" class="career-chip" onclick="toggleCareerChip('Tiến sĩ')">🎓 Tiến sĩ</button>
+                            <button type="button" class="career-chip" onclick="toggleCareerChip('Thạc sĩ')">📘 Thạc sĩ</button>
+                            <button type="button" class="career-chip" onclick="toggleCareerChip('Đại học')">🏛️ Đại học</button>
+                            <button type="button" class="career-chip" onclick="toggleCareerChip('Kỹ sư')">⚙️ Kỹ sư</button>
+                            <button type="button" class="career-chip" onclick="toggleCareerChip('Bác sĩ')">🩺 Bác sĩ</button>
+                            <button type="button" class="career-chip" onclick="toggleCareerChip('Giáo viên')">👩‍🏫 Giáo viên</button>
+                            <button type="button" class="career-chip" onclick="toggleCareerChip('Bộ đội / Sĩ quan')">🎖️ Bộ đội</button>
+                            <button type="button" class="career-chip" onclick="toggleCareerChip('Liệt sĩ')">🕊️ Liệt sĩ</button>
+                        </div>
+                        <small class="field-hint">Bấm chọn nhanh học vị/danh hiệu để đồng bộ với <b>Bảng Vàng Khuyến Học</b>, hoặc gõ thêm chi tiết.</small>
                     </div>
                     <div class="form-group full">
                         <label>Link ảnh chân dung / Bia mộ (URL ảnh hoặc Google Drive)</label>
@@ -1730,7 +1769,7 @@
                 canEl.style.cursor = locked ? "not-allowed" : "";
             }
             if (doiEl) {
-                doiEl.readOnly = locked;
+                doiEl.disabled = locked;
                 doiEl.style.backgroundColor = locked ? "#f3f4f6" : "";
                 doiEl.style.cursor = locked ? "not-allowed" : "";
             }
@@ -2118,6 +2157,77 @@
             }
         }
 
+        function setDoiValue(val) {
+            const sel = document.getElementById("f_doi");
+            if (!sel) return;
+            const v = String(val || "").trim() || "Đời 8";
+            if (!Array.from(sel.options).some(o => o.value === v)) {
+                const opt = document.createElement("option");
+                opt.value = v;
+                opt.textContent = v;
+                sel.appendChild(opt);
+            }
+            sel.value = v;
+        }
+
+        function populateFormDatalists() {
+            const ppl = (appData && appData.people) || [];
+            const moDefaults = ["Núi Khe xứ", "Thồ Lô xứ", "Xứ Cồn Xanh", "Xứ Cồn Vải", "Xứ Thượng Phù", "Xứ Tuần Tượng", "Nghĩa Đức, Nghĩa Đàn"];
+            const dcDefaults = ["Hà Nội", "TP. Vinh, Nghệ An", "Xã Hưng Phú, Hưng Nguyên, Nghệ An", "Nghĩa Đức, Nghĩa Đàn, Nghệ An", "TP. Hồ Chí Minh", "Đà Nẵng", "Nha Trang, Khánh Hòa"];
+            const moSet = new Set(moDefaults);
+            const dcSet = new Set(dcDefaults);
+            ppl.forEach(p => {
+                const m = String(p.mo_phan || "").trim();
+                if (m && m.length <= 60) moSet.add(m);
+                const d = String(p.dia_chi || "").trim();
+                if (d && d.length <= 60) dcSet.add(d);
+            });
+            const moDl = document.getElementById("moPhanSuggestions");
+            if (moDl) moDl.innerHTML = Array.from(moSet).map(v => `<option value="${escapeHtml(v)}">`).join("");
+            const dcDl = document.getElementById("diaChiSuggestions");
+            if (dcDl) dcDl.innerHTML = Array.from(dcSet).map(v => `<option value="${escapeHtml(v)}">`).join("");
+        }
+
+        function toggleCareerChip(label) {
+            const inp = document.getElementById("f_nghe_nghiep");
+            if (!inp) return;
+            const cur = inp.value.trim();
+            if (!cur) { inp.value = label; return; }
+            const parts = cur.split(",").map(s => s.trim()).filter(Boolean);
+            const idx = parts.findIndex(s => s.toLowerCase() === label.toLowerCase());
+            if (idx >= 0) parts.splice(idx, 1);
+            else parts.unshift(label);
+            inp.value = parts.join(", ");
+        }
+
+        function _yearToCanChi(year) {
+            const can = ["Canh", "Tân", "Nhâm", "Quý", "Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ"];
+            const chi = ["Thân", "Dậu", "Tuất", "Hợi", "Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi"];
+            return `${can[year % 10]} ${chi[year % 12]}`;
+        }
+
+        function autoFillCanChi(kind) {
+            const birthEl = document.getElementById("f_nam_sinh");
+            const deathEl = document.getElementById("f_nam_mat");
+            if (kind === "birth" && birthEl) {
+                const m = birthEl.value.match(/\b(1[5-9]\d{2}|20[0-2]\d)\b/);
+                if (!m) { alert("Hãy nhập năm sinh 4 chữ số (VD: 1990) trước khi bấm Can Chi."); return; }
+                const y = parseInt(m[1], 10);
+                birthEl.value = `${y} (${_yearToCanChi(y)})`;
+            } else if (kind === "death" && deathEl) {
+                const m = deathEl.value.match(/\b(1[5-9]\d{2}|20[0-2]\d)\b/);
+                if (!m) { alert("Hãy nhập năm mất 4 chữ số (VD: 2016) trước khi bấm Can Chi & Thọ."); return; }
+                const dy = parseInt(m[1], 10);
+                const bm = birthEl ? birthEl.value.match(/\b(1[5-9]\d{2}|20[0-2]\d)\b/) : null;
+                let suffix = "";
+                if (bm) {
+                    const age = dy - parseInt(bm[1], 10) + 1;
+                    if (age > 0 && age < 130) suffix = ` - Thọ ${age}`;
+                }
+                deathEl.value = `${dy} (${_yearToCanChi(dy)})${suffix}`;
+            }
+        }
+
         function setPersonLifeMode(mode) {
             const isDeceased = mode === "deceased";
             const btnAlive = document.getElementById("btnLifeAlive");
@@ -2142,6 +2252,7 @@
 
         function openPersonModal(stt = null) {
             document.getElementById("personForm").reset();
+            populateFormDatalists();
             populateFatherDropdown(stt);
             const formEl = document.getElementById("personForm");
             const saveBtn = formEl ? formEl.querySelector('button[type="submit"]') : null;
@@ -2158,7 +2269,7 @@
                 document.getElementById("f_huy").value = p.huy;
                 document.getElementById("f_gioi_tinh").value = p.gioi_tinh || "Nam";
                 document.getElementById("f_can").value = p.can || "Can 2";
-                document.getElementById("f_doi").value = p.doi || "";
+                setDoiValue(p.doi || "");
                 document.getElementById("f_ma").value = p.ma;
                 if (p.cha) document.getElementById("f_cha").value = p.cha;
                 if (p.me) document.getElementById("f_me").value = p.me;
